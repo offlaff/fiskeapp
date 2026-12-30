@@ -1,0 +1,96 @@
+import { api } from "./client";
+
+export type Role = "member" | "moderator" | "admin" | "owner";
+
+// What the server says this person may do. The full list is in
+// services/accessRules.js. The server checks every request again.
+export type Action =
+  | "members.view"
+  | "members.manage"
+  | "roles.giveModerator"
+  | "roles.giveAdmin"
+  | "roles.giveOwner"
+  | "invitations.manage"
+  | "catches.approve";
+
+export type Space = {
+  slug: string;
+  name: string;
+  type: "group" | "vald";
+  joinPolicy: "invite" | "request" | "open";
+  role: Role | null;
+  isWaiting: boolean;
+  allowed: Action[];
+};
+
+export type User = {
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  spaces: Space[];
+};
+
+export type Member = {
+  id: number;
+  name: string | null;
+  email?: string;
+  role: Role;
+  status: "active" | "waiting";
+  joinedAt: string;
+  isMe: boolean;
+  canManage: boolean;
+};
+
+export type Invitation = {
+  id: number;
+  maxUses: number;
+  useCount: number;
+  expiresAt: string;
+};
+
+export type InvitationPreview = {
+  spaceName: string;
+  spaceType: Space["type"];
+  invitedBy: string | null;
+  memberCount: number;
+  expiresAt: string;
+};
+
+const path = (slug: string) => `/spaces/${encodeURIComponent(slug)}`;
+
+export const getSpace = (slug: string, signal?: AbortSignal) =>
+  api<Space>("GET", path(slug), undefined, signal);
+export const createGroup = (name: string) =>
+  api<Space>("POST", "/spaces", { name });
+export const joinSpace = (slug: string) =>
+  api<Space>("POST", `${path(slug)}/join`);
+export const leaveSpace = (slug: string) => api("POST", `${path(slug)}/leave`);
+
+export const getMembers = (slug: string, signal?: AbortSignal) =>
+  api<Member[]>("GET", `${path(slug)}/members`, undefined, signal);
+export const acceptMember = (slug: string, id: number) =>
+  api("POST", `${path(slug)}/members/${id}/accept`);
+export const changeRole = (slug: string, id: number, role: Role) =>
+  api("PATCH", `${path(slug)}/members/${id}`, { role });
+export const removeMember = (slug: string, id: number) =>
+  api("DELETE", `${path(slug)}/members/${id}`);
+
+export const getInvitations = (slug: string, signal?: AbortSignal) =>
+  api<Invitation[]>("GET", `${path(slug)}/invitations`, undefined, signal);
+export const createInvitation = (slug: string, maxUses: number, days: number) =>
+  api<Invitation & { token: string }>("POST", `${path(slug)}/invitations`, {
+    maxUses,
+    days,
+  });
+export const revokeInvitation = (slug: string, id: number) =>
+  api("DELETE", `${path(slug)}/invitations/${id}`);
+
+export const previewInvitation = (token: string, signal?: AbortSignal) =>
+  api<InvitationPreview>(
+    "GET",
+    `/invitations/${encodeURIComponent(token)}`,
+    undefined,
+    signal,
+  );
+export const acceptInvitation = (token: string) =>
+  api<Space>("POST", `/invitations/${encodeURIComponent(token)}/accept`);
