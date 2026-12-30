@@ -13,6 +13,21 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: "active",
     },
+    // New and edited catches wait for a moderator.
+    needsApproval: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    // Approved catches are open to everyone. Only works for a vald.
+    publicCatches: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    // { southwest: [lat, lng], northeast: [lat, lng] }. Without it the map fits
+    // the catches.
+    area: DataTypes.JSON,
   });
 
   spaces.associate = function (models) {

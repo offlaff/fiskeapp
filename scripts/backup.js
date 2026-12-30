@@ -17,6 +17,7 @@ const { pipeline } = require("stream/promises");
 const { createGzip } = require("zlib");
 const mysql = require("mysql2/promise");
 const { getDatabaseConfig } = require("../config/database");
+const { getPrivateUrl } = require("../services/photoService");
 
 const PHOTO_HOST = "res.cloudinary.com";
 const PHOTO_ATTEMPTS = 3;
@@ -145,7 +146,14 @@ async function getImages(connection) {
     `SELECT DISTINCT BINARY image AS image FROM pins
     WHERE image IS NOT NULL AND image <> ''`,
   );
-  return rows.map((row) => row.image.toString());
+  const [protectedPhotos] = await connection.query(
+    "SELECT storageId FROM catch_photos ORDER BY id",
+  );
+  return [
+    ...rows.map((row) => row.image.toString()),
+    // Signed with the secret in CLOUDINARY_URL. The address does not expire.
+    ...protectedPhotos.map((row) => getPrivateUrl(row.storageId)),
+  ];
 }
 
 function reportPhotos(photos, log) {

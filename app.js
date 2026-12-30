@@ -120,19 +120,18 @@ app.get(
   getValdFromParam,
   isAuth,
   async function (req, res) {
-    const pin = await db.pins.findOne({
-      where: { id: parseInt(req.params.id), valdId: req.valdId },
-    });
+    const found = await pinService.findPin(req.params.id, req.valdId);
 
-    if (!pin) {
+    if (!found) {
       return res.status(404).send("Fangsten finnes ikke");
     }
 
-    const isOwner = pin.userId === req.user.id;
+    const isOwner = found.userId === req.user.id;
     if (!isOwner && !req.can("catches.correct")) {
       return res.status(403).send("Ingen tilgang");
     }
 
+    const pin = await pinService.getPinForEdit(found.id, req.valdId);
     res.render("editFish", {
       pin,
       pinJson: getSafeJson(pin),
@@ -199,13 +198,7 @@ app.get(
 
 app.get("/s/:site/pin/:id", getValdFromParam, async function (req, res) {
   try {
-    const pin = await db.pins.findOne({
-      where: {
-        id: parseInt(req.params.id),
-        valdId: req.valdId,
-        published: true,
-      },
-    });
+    const pin = await pinService.getPublishedPin(req.params.id, req.valdId);
 
     if (!pin) {
       return res.status(404).send("Fangsten finnes ikke");

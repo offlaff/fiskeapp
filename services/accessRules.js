@@ -14,10 +14,14 @@ const ACCESS = {
   "roles.giveAdmin": { group: "owner", vald: "owner" },
   "roles.giveOwner": { group: "owner", vald: "owner" },
   "invitations.manage": { group: "admin", vald: "admin" },
+  "catches.view": { group: "member", vald: "member" },
   "catches.submit": { group: "member", vald: "member" },
   "catches.approve": { group: "moderator", vald: "moderator" },
   "catches.correct": { group: null, vald: "moderator" },
-  "catches.deleteOthers": { group: null, vald: "admin" },
+  // Take a catch out of the space. The person who registered it keeps it.
+  "catches.remove": { group: "moderator", vald: "moderator" },
+  // The person who registered a catch always sees where it was.
+  "catches.viewHiddenLocation": { group: null, vald: "moderator" },
 };
 
 const GIVE_ROLE = {

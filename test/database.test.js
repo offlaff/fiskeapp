@@ -112,6 +112,57 @@ test("valds and users from before memberships are copied", async () => {
   );
 });
 
+test("a vald's catches keep their audience, approval and position", async () => {
+  await require("../migrations/0001-baseline").up(connection);
+  await connection.query(
+    `INSERT INTO valds (id, name, river, site, createdAt, updatedAt)
+    VALUES (1, 'A', 'x', 'a', NOW(), NOW())`,
+  );
+  await connection.query(
+    `INSERT INTO pins
+      (id, name, latitude, longitude, published, valdId, createdAt, updatedAt)
+    VALUES (1, 'shown', 59.48, 6.25, 1, 1, NOW(), NOW()),
+      (2, 'waiting', 59.48, 6.25, 0, 1, NOW(), NOW()),
+      (3, 'unknown', NULL, NULL, NULL, 1, NOW(), NOW()),
+      (4, 'nowhere', 59.48, 6.25, 1, NULL, NOW(), NOW())`,
+  );
+  const [pins] = await connection.query("SELECT * FROM pins");
+  const area = {
+    SOUTHWEST_LAT: "59.47",
+    SOUTHWEST_LNG: "6.23",
+    NORTHEAST_LAT: "59.49",
+    NORTHEAST_LNG: "6.27",
+  };
+  Object.assign(process.env, area);
+  try {
+    await migrate(quiet);
+  } finally {
+    Object.keys(area).forEach((name) => delete process.env[name]);
+  }
+  const copy = require("../migrations/0008-copy-vald-catches");
+  assert.match(await copy.up(connection), /copied 0 catches/);
+
+  const [shares] = await connection.query(
+    "SELECT pinId, status, location FROM catch_shares ORDER BY pinId",
+  );
+  assert.deepEqual(
+    shares.map((row) => Object.values(row).join(" ")),
+    ["1 approved exact", "2 waiting exact", "3 waiting exact"],
+  );
+  const [[space]] = await connection.query("SELECT * FROM spaces");
+  assert.equal(space.needsApproval, 1);
+  assert.equal(space.publicCatches, 1);
+  assert.deepEqual(space.area, {
+    southwest: [59.47, 6.23],
+    northeast: [59.49, 6.27],
+  });
+  const [after] = await connection.query("SELECT * FROM pins");
+  assert.deepEqual(
+    after,
+    pins.map((pin) => ({ ...pin, released: null, submissionId: null })),
+  );
+});
+
 test("a database that does not match is refused, and not marked as done", async () => {
   await db.sequelize.sync();
   await connection.query("ALTER TABLE pins DROP COLUMN baitInfo");
@@ -166,8 +217,10 @@ test("a backup can be restored with every row and photo", async () => {
   await seed({ password: PASSWORD });
   await db.pins.update({ image: PHOTO }, { where: { id: [1, 2] } });
   await db.pins.update({ image: "/images/old.jpg" }, { where: { id: 3 } });
+  await db.catchPhotos.create({ pinId: 4, storageId: "catches/one" });
   global.fetch = async (url) => {
-    assert.equal(String(url), PHOTO);
+    // The protected photo is fetched with a signed address.
+    assert.match(String(url), /image_1|authenticated\/s--.*catches\/one/);
     return new Response("photo bytes");
   };
 
@@ -176,14 +229,14 @@ test("a backup can be restored with every row and photo", async () => {
     parent: folder,
   });
   assert.equal(rows.pins, 8);
-  assert.equal(photos.length, 2);
+  assert.equal(photos.length, 3);
   const saved = photos.find((photo) => photo.image === PHOTO);
   assert.equal(
     fs.readFileSync(path.join(directory, "photos", saved.file), "utf8"),
     "photo bytes",
   );
   assert.match(
-    photos.find((photo) => photo !== saved).status,
+    photos.find((photo) => photo.image === "/images/old.jpg").status,
     /not a web address/,
   );
   assert.equal(fs.statSync(directory).mode & 0o077, 0);
@@ -209,6 +262,8 @@ test("a backup can be restored with every row and photo", async () => {
       "pins",
       "spaces",
       "memberships",
+      "catch_shares",
+      "catch_photos",
     ]) {
       const [before] = await connection.query("SELECT * FROM ??", [table]);
       const [afterwards] = await restored.query("SELECT * FROM ??", [table]);

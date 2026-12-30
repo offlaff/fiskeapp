@@ -174,7 +174,10 @@ test("an admin has no access at another vald", async () => {
 test("a catch cannot be reached through another vald's address", async () => {
   const as = "testvald-admin";
   const pin = await submit("kvaestad-user");
-  await app.db.pins.update({ published: true }, { where: { id: pin.id } });
+  await app.db.catchShares.update(
+    { status: "approved" },
+    { where: { pinId: pin.id } },
+  );
   assert.equal((await request(`/s/kvaestad/pin/${pin.id}`)).status, 200);
   for (const [method, url] of [
     ["GET", `/s/testvald/pin/${pin.id}`],

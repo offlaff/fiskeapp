@@ -5,9 +5,11 @@
 require("dotenv").config({ quiet: true });
 const bcrypt = require("bcrypt");
 
+// A made-up fishing area, around the made-up catches.
+const AREA = { southwest: [59.47, 6.23], northeast: [59.49, 6.27] };
 const VALDS = [
-  { name: "kvaestad", river: "suldalslaagen", slug: "kvaestad" },
-  { name: "Testvald", river: "Testelva", slug: "testvald" },
+  { name: "kvaestad", river: "suldalslaagen", slug: "kvaestad", area: AREA },
+  { name: "Testvald", river: "Testelva", slug: "testvald", area: AREA },
 ];
 
 async function seed({ password = process.env.SEED_PASSWORD } = {}) {
@@ -66,12 +68,20 @@ async function seed({ password = process.env.SEED_PASSWORD } = {}) {
       speciesId: laks.id,
       valdId: space.valdId,
     };
-    await db.pins.bulkCreate([
+    const pins = await db.pins.bulkCreate([
       pin,
       { ...pin, date: `${year - 1}-08-12`, speciesId: sjoorret.id },
       { ...pin, name: "Uten Eier", latitude: 59.481, userId: null },
       { ...pin, name: "Venter Godkjenning", published: false },
     ]);
+    await db.catchShares.bulkCreate(
+      pins.map(({ id, published }) => ({
+        pinId: id,
+        spaceId: space.id,
+        status: published ? "approved" : "waiting",
+        location: "exact",
+      })),
+    );
   }
 }
 

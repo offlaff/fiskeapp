@@ -11,6 +11,11 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
+// Weight or length can be missing. Returns "" then.
+function getMeasure(value, unit) {
+  return value == null ? "" : `${value}${unit}`;
+}
+
 function getSafeImageUrl(value) {
   if (!value) {
     return "";

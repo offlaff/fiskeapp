@@ -62,10 +62,18 @@ const createGroupLimiter = createLimiter({
   limit: 10,
 });
 
+// New and changed catches, which can hold a photo. Also per person.
+const saveCatchLimiter = createLimiter({
+  keyGenerator: (req) => String(req.user.id),
+  windowMs: 60 * 60 * 1000,
+  limit: 120,
+});
+
 module.exports = {
   accountLimiter,
   createGroupLimiter,
   invitationLimiter,
   loginLimiters,
   registerLimiter,
+  saveCatchLimiter,
 };

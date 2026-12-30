@@ -78,7 +78,7 @@ function onGotPins() {
 }
 
 function capitalizeFirstLetter(str) {
-  if (str.length === 0) {
+  if (!str) {
     return "";
   }
   return str.charAt(0).toUpperCase() + str.slice(1);
@@ -105,7 +105,12 @@ function addCard(pin) {
   editBtn.textContent = "Rediger";
   const catchInfo = document.createElement("h3");
   catchInfo.className = "h4";
-  catchInfo.textContent = `${pin.weight}kg - ${pin.speciesName}`;
+  catchInfo.textContent = [
+    getMeasure(pin.weight, "kg"),
+    pin.speciesName ?? "Ukjent fiskeslag",
+  ]
+    .filter(Boolean)
+    .join(" - ");
 
   const dateAndName = document.createElement("h4");
   dateAndName.className = "h6";
@@ -113,7 +118,12 @@ function addCard(pin) {
 
   const extraCatchInfo = document.createElement("span");
   extraCatchInfo.className = "h6";
-  extraCatchInfo.textContent = `${pin.length}cm - ${capitalizeFirstLetter(pin.bait)}`;
+  extraCatchInfo.textContent = [
+    getMeasure(pin.length, "cm"),
+    capitalizeFirstLetter(pin.bait),
+  ]
+    .filter(Boolean)
+    .join(" - ");
   if (pin.baitInfo) {
     const baitInfo = document.createElement("span");
     baitInfo.className = "text-muted";
@@ -151,6 +161,9 @@ function addCard(pin) {
 }
 
 function addMarker(pin) {
+  if (pin.latitude == null || pin.longitude == null) {
+    return; // Hidden, or never given. The catch is in the list.
+  }
   const marker = L.marker([pin.latitude, pin.longitude]);
   const markerIcon = marker.options.icon;
   const iconSize = 20;
@@ -176,16 +189,16 @@ function addMarker(pin) {
     <table class="popupTable"> 
      <tr>
         <td class="light-text">Vekt:</td>
-        <td><strong>${escapeHtml(pin.weight)}kg</strong></td>
+        <td><strong>${escapeHtml(getMeasure(pin.weight, "kg") || "-")}</strong></td>
         </tr>
         <tr>
         <td class="light-text">Lengde:</td>
-        <td>${escapeHtml(pin.length)}cm</td>
+        <td>${escapeHtml(getMeasure(pin.length, "cm") || "-")}</td>
         </tr>
        
         <tr>
         <td class="light-text">Agn:</td>
-        <td>${escapeHtml(capitalizeFirstLetter(pin.bait))}</td>
+        <td>${escapeHtml(capitalizeFirstLetter(pin.bait) || "-")}</td>
         </tr>
         <tr>
         <td class="light-text">Fisker:</td>
@@ -310,8 +323,8 @@ async function executeSearch() {
 function getAvgWeight(pinsList) {
   let avgEl = document.getElementById("avgWeight");
   const numbers = pinsList
-    .map((pin) => Number(pin.weight))
-    .filter((num) => Number.isFinite(num));
+    .filter((pin) => pin.weight != null)
+    .map((pin) => Number(pin.weight));
 
   if (numbers.length === 0) {
     avgEl.textContent = "Snittvekt: —";

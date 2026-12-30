@@ -12,10 +12,13 @@ const {
   invitationLimiter,
   loginLimiters,
   registerLimiter,
+  saveCatchLimiter,
 } = require("../middleware/rateLimit");
 const accounts = require("../services/accountService");
 const AuthService = require("../services/authService");
+const catches = require("../services/catchService");
 const { AppError } = require("../services/errors");
+const { handleImageUpload } = require("../services/imageUpload");
 const { canSendMail } = require("../services/mailer");
 const {
   createSession,
@@ -43,6 +46,7 @@ function requireLogin(req, res, next) {
 
 async function describeUser(user) {
   return {
+    id: user.id,
     name: user.fullName,
     email: user.email,
     emailVerified: Boolean(user.emailVerifiedAt),
@@ -147,7 +151,16 @@ router.get("/spaces/:slug", async (req, res) => {
   res.json(await spaces.getSpace(req.user, req.params.slug));
 });
 
-// Everything below needs a login.
+// Open to everyone in a vald that shows its catches in public.
+router.get("/spaces/:slug/catches", async (req, res) => {
+  res.json(await catches.listCatches(req.user, req.params.slug, req.query));
+});
+
+router.get("/species", async (req, res) => {
+  res.json(await catches.listSpecies());
+});
+
+// Everything below about a group or a vald needs a login.
 router.use("/spaces/:slug", requireLogin);
 
 router.post("/spaces/:slug/join", async (req, res) => {
@@ -197,6 +210,80 @@ router.post("/spaces/:slug/invitations", async (req, res) => {
 
 router.delete("/spaces/:slug/invitations/:id", async (req, res) => {
   await spaces.revokeInvitation(req.user, req.params.slug, req.params.id);
+  res.status(204).end();
+});
+
+router.post(
+  "/spaces/:slug/catches",
+  saveCatchLimiter,
+  handleImageUpload,
+  async (req, res) => {
+    const { slug } = req.params;
+    res
+      .status(201)
+      .json(await catches.createCatch(req.user, slug, req.body, req.file));
+  },
+);
+
+router.get("/spaces/:slug/waiting", async (req, res) => {
+  res.json(await catches.listWaiting(req.user, req.params.slug));
+});
+
+router.get("/catches", requireLogin, async (req, res) => {
+  res.json(await catches.listOwnCatches(req.user));
+});
+
+router.get("/catches/:id", async (req, res) => {
+  res.json(await catches.getCatch(req.user, req.params.id));
+});
+
+// The browser may keep the photo, but must ask every time whether the viewer
+// still has access.
+router.get("/catches/:id/photo", async (req, res) => {
+  const isSmall = req.query.size === "small";
+  const { tag, read } = await catches.getPhoto(req.user, req.params.id, isSmall);
+  res.set({
+    "Cache-Control": "private, no-cache",
+    "Content-Type": "image/jpeg",
+    ETag: tag,
+    "X-Content-Type-Options": "nosniff",
+  });
+  if (req.fresh) {
+    return res.status(304).end();
+  }
+  const photo = await read().catch((error) => {
+    res.removeHeader("ETag");
+    res.removeHeader("Content-Type");
+    throw error;
+  });
+  return res.send(photo);
+});
+
+router.use("/catches/:id", requireLogin);
+
+router.patch(
+  "/catches/:id",
+  saveCatchLimiter,
+  handleImageUpload,
+  async (req, res) => {
+    const { id } = req.params;
+    res.json(await catches.updateCatch(req.user, id, req.body, req.file));
+  },
+);
+
+router.delete("/catches/:id", async (req, res) => {
+  await catches.deleteCatch(req.user, req.params.id);
+  res.status(204).end();
+});
+
+router.post("/catches/:id/remove", async (req, res) => {
+  await catches.removeCatch(req.user, req.params.id);
+  res.status(204).end();
+});
+
+router.post("/catches/:id/review", async (req, res) => {
+  const { status, revision, note } = req.body;
+  await catches.reviewCatch(req.user, req.params.id, { status, revision, note });
   res.status(204).end();
 });
 
