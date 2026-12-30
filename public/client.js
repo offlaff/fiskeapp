@@ -254,23 +254,15 @@ function closeBtnClick() {
   modalElement.style.display = "none";
 }
 
+let latestSearchId = 0;
+
 async function executeSearch() {
   const cardList = document.getElementById("cardList");
   const searchInput = document.getElementById("searchInput").value;
-  const token = localStorage.getItem("token");
-  const input2024 = document.querySelector("#input2024");
-  const input2025 = document.querySelector("#input2025");
-  const input2026 = document.querySelector("#input2026");
-  const years = [];
-  if (input2024.checked) {
-    years.push(2024);
-  }
-  if (input2025.checked) {
-    years.push(2025);
-  }
-  if (input2026.checked) {
-    years.push(2026);
-  }
+  const years = [...document.querySelectorAll(".year-filter:checked")].map(
+    (input) => Number(input.value),
+  );
+  const searchId = ++latestSearchId;
 
   const response = await myFetch("/pins/search", {
     method: "POST",
@@ -282,6 +274,9 @@ async function executeSearch() {
   });
 
   const data = await response.json();
+  if (searchId !== latestSearchId) {
+    return; // A newer search has started, so this answer is out of date.
+  }
   if (!response.ok) {
     console.error("Search failed:", data);
     return;
@@ -294,6 +289,7 @@ async function executeSearch() {
   });
   map.removeLayer(clusterGroup);
   markers = [];
+  getAvgWeight(results);
   if (results.length === 0) {
     cardList.innerHTML = `<tr><td>Ingen resultat</td></tr>`;
   } else {
@@ -307,7 +303,6 @@ async function executeSearch() {
       clusterGroup.addLayer(clusterItem);
     });
     map.addLayer(clusterGroup);
-    getAvgWeight(results);
     hideLoggedInElements();
   }
 }
@@ -338,7 +333,7 @@ document
     if (event.key === "Enter") {
       executeSearch();
     }
-  })
-  [("input2024", "input2025", "input2026")].forEach((year) => {
-    document.getElementById(year).addEventListener("change", executeSearch);
   });
+document.querySelectorAll(".year-filter").forEach((input) => {
+  input.addEventListener("change", executeSearch);
+});

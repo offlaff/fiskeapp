@@ -1,0 +1,82 @@
+# Deployment
+
+Responsible: the site owner.
+
+| | Local tests | Staging | Production |
+|---|---|---|---|
+| Fly app | none | `fiskeapp-staging` | `fiskeapp` |
+| Settings file | none | `fly.staging.toml` | `fly.toml` |
+| Database | name ends in `_test`, deleted by the tests | name contains `staging` | its own |
+| Data | made up | made up | real |
+| Updated by | `npm test` | every push to `main` | the "Run workflow" button |
+
+Never copy real data or production secrets to staging. The app refuses to start on staging if the database name does not contain `staging`, and staging pages ask search engines to stay away.
+
+## Release a change
+
+1. Open a pull request. The tests run by themselves.
+2. Merge to `main`. The tests run again, and staging is updated and checked.
+3. Try the change on staging.
+4. If the change includes a new file in `migrations/`, [take a backup](BACKUP.md).
+5. In GitHub, open **Actions**, **Deploy**, **Run workflow**. The tests and staging run once more, then production is updated and checked.
+
+A failing test stops both sites from being updated. A failing migration or health check stops that site's update, and the old version stays live.
+
+## Database changes
+
+Add a file to `migrations/` with the next number, such as `0002-memberships.js`:
+
+```js
+module.exports = {
+  async up(connection) {
+    await connection.query("ALTER TABLE ...");
+  },
+};
+```
+
+- `connection` is a mysql2 promise connection. Update the Sequelize model in the same change. A test compares the two.
+- Fly runs the migration while the old version is still serving visitors, so the old version must work with the new tables. Add first, and remove the old column in a later release.
+- MySQL cannot undo a half-finished table change. Keep each file to one small step.
+- Never edit a file that has run in production. Add a new one.
+
+`npm run db:status` lists what is waiting, and changes nothing. The first migration, `0001-baseline.js`, creates the tables in an empty database. In a database that already has them, it only checks that nothing is missing.
+
+## Go back to an earlier version
+
+```bash
+fly releases --app fiskeapp --image
+fly deploy --app fiskeapp --image <earlier image>
+```
+
+**Never go back to a version from before migrations were introduced.** Those versions change the tables at every start, and remove columns they do not know.
+
+Going back does not undo migrations. If data was damaged, follow "Recover the live site" in [BACKUP.md](BACKUP.md).
+
+## First production deploy with migrations
+
+1. Take a backup and test the restore.
+2. Run `npm run db:status` with the production settings. It should print `Waiting: 0001-baseline.js` and no error.
+3. Deploy. The only database change is a new table, `schema_migrations`.
+
+## Set up staging
+
+This costs money at Fly, and possibly at the database host.
+
+1. Create a database called `fiskeapp_staging`, with its own user that cannot reach the production database.
+2. Create a separate, free Cloudinary account or product environment.
+3. Create the app and its secrets. Use new values, not production's:
+
+   ```bash
+   fly apps create fiskeapp-staging
+   fly secrets set --app fiskeapp-staging --stage \
+     DB=fiskeapp_staging DB_HOST=... DB_PORT=... DB_USERNAME=... DB_PASSWORD=... \
+     JWT_SECRET=... CLOUDINARY_URL=... \
+     CENTER_LAT=... CENTER_LNG=... NORTHEAST_LAT=... NORTHEAST_LNG=... \
+     SOUTHWEST_LAT=... SOUTHWEST_LNG=...
+   fly deploy --config fly.staging.toml
+   ```
+
+4. Fill it with made-up valds, users and catches. With the staging settings on your computer, run `SEED_PASSWORD=... npm run db:seed`. The users are `kvaestad-admin`, `kvaestad-user`, `testvald-admin` and `testvald-user`.
+5. In GitHub, under **Settings**, **Secrets and variables**, **Actions**, add the secret `FLY_STAGING_API_TOKEN` from `fly tokens create deploy --app fiskeapp-staging`, and the variable `STAGING_URL` with `https://fiskeapp-staging.fly.dev`.
+
+Until `STAGING_URL` is set, the staging step is skipped and production depends on the tests alone.

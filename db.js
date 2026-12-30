@@ -1,24 +1,23 @@
 const Sequelize = require("sequelize");
 const fs = require("fs");
 const path = require("path");
+const { getDatabaseConfig } = require("./config/database");
 const basename = path.basename(__filename);
 
-const sequelize = new Sequelize(
-  process.env.DB,
-  process.env.DB_USERNAME,
-  process.env.DB_PASSWORD,
-  {
-    host: process.env.DB_HOST,
-    dialect: "mysql",
-    port: process.env.DB_PORT,
-  },
-);
+const { host, port, user, password, database, ...dialectOptions } =
+  getDatabaseConfig();
+const sequelize = new Sequelize(database, user, password, {
+  host,
+  port,
+  dialect: "mysql",
+  // The default prints every query, with names, e-mail addresses and positions.
+  logging: false,
+  dialectOptions,
+});
 
 const db = {};
 const directory = path.join(__dirname, "models");
 
-console.log(directory);
-console.log(__dirname);
 fs.readdirSync(directory)
   .filter((file) => {
     return (

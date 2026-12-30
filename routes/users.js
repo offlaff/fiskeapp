@@ -5,11 +5,12 @@ const db = require("../db");
 const AuthService = require("../services/authService");
 const authService = new AuthService();
 const { isAuth } = require("../middleware/auth");
+const { loginLimiters, registerLimiter } = require("../middleware/rateLimit");
 
 // lagre på hvilken side en bruker blir laget på
 // bruk samme middleware og /s/:site/users
 
-router.post("/register", async function (req, res) {
+router.post("/register", registerLimiter, async function (req, res) {
   // satt await her så funka det nesten, bare får null verdi på valdId
   const response = await authService.validateRegistration(req.body);
   if (!response.success) {
@@ -26,16 +27,15 @@ router.post("/register", async function (req, res) {
       token,
     });
   } catch (err) {
-    console.log(err);
     if (err.message === "Validation error") {
       return res.status(400).json({ error: err.message });
     }
-    console.log(err);
+    console.error("Registration failed:", err.message);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
 
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiters, async (req, res) => {
   const { username, password } = req.body;
 
   try {

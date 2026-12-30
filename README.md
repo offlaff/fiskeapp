@@ -90,21 +90,38 @@ CLOUDINARY_URL=your_cloudinary_url
 
 ## Database Setup
 
+Create the tables, or bring an existing database up to date. The app no longer changes the database when it starts:
+
+```bash
+npm run db:status    # lists what is waiting, changes nothing
+npm run db:migrate
+```
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for database changes and releases, and [docs/BACKUP.md](docs/BACKUP.md) for backups.
+
+Earlier versions added duplicate indexes on every start. List them, and remove them after taking a backup:
+
+```bash
+npm run db:duplicate-indexes
+npm run db:duplicate-indexes -- --apply
+```
+
 Add `kvaestad` to your database:
 
 ```sql
-INSERT INTO Valds (name, river, site, createdAt, updatedAt)
+INSERT INTO valds (name, river, site, createdAt, updatedAt)
 VALUES ('kvaestad', 'suldalslaagen', 'kvaestad', NOW(), NOW());
 ```
 
 Add fish species to your database:
 
-````sql
-INSERT INTO Species (name, createdAt, updatedAt)
+```sql
+INSERT INTO species (name, createdAt, updatedAt)
 VALUES
 ('Laks', NOW(), NOW()),
 ('Fjellørret', NOW(), NOW()),
 ('Sjøørret', NOW(), NOW());
+```
 
 ## Run the Application
 
@@ -112,7 +129,7 @@ Start the application:
 
 ```bash
 npm start
-````
+```
 
 The app will run on:
 
@@ -125,6 +142,14 @@ The root route redirects to:
 ### Admin user
 
 the app includes an init route that creates an admin user from the environment variables.
+
+## Tests
+
+The tests need their own MySQL database. They delete its tables, so its name must end in `_test`. The user must also be allowed to create databases, and `mysqldump` and `mysql` must be installed:
+
+```bash
+TEST_DB=fiskeapp_test DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=... DB_PASSWORD=... npm test
+```
 
 ## Author
 

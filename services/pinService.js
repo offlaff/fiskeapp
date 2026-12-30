@@ -49,6 +49,31 @@ class PinService {
       );
     }
   }
+
+  // Years that have published catches, plus the current year. The current and
+  // previous year are selected by default.
+  async getYearFilters(valdId, now = new Date()) {
+    const currentYear = Number(
+      new Intl.DateTimeFormat("en", {
+        year: "numeric",
+        timeZone: "Europe/Oslo",
+      }).format(now),
+    );
+    const rows = await db.sequelize.query(
+      `SELECT DISTINCT YEAR(pins.date) AS year
+      FROM pins
+      WHERE pins.published = true
+      AND pins.date IS NOT NULL
+      AND pins.valdId = :valdId;`,
+      { replacements: { valdId }, type: QueryTypes.SELECT },
+    );
+    const years = [
+      ...new Set([...rows.map((row) => row.year), currentYear]),
+    ].sort((a, b) => a - b);
+
+    return { years, defaultYears: [currentYear - 1, currentYear] };
+  }
+
   validatePin(options) {
     const { name, weight, length, bait, date, speciesId } = options;
     const errorArray = [];
@@ -95,11 +120,11 @@ class PinService {
     pinFromDb.length = pin.length || pinFromDb.length;
     pinFromDb.bait = pin.bait || pinFromDb.bait;
     pinFromDb.date = pin.date || pinFromDb.date;
-    pinFromDb.published = pin.published || pinFromDb.published;
+    pinFromDb.published = pin.published ?? pinFromDb.published;
     pinFromDb.latitude = pin.latitude || pinFromDb.latitude;
     pinFromDb.image = pin.image || pinFromDb.image;
     pinFromDb.speciesId = pin.speciesId || pinFromDb.speciesId;
-    pinFromDb.baitInfo = pin.baitInfo || pinFromDb.baitInfo;
+    pinFromDb.baitInfo = pin.baitInfo ?? pinFromDb.baitInfo;
 
     pinFromDb.longitude = pin.longitude || pinFromDb.longitude;
     await pinFromDb.save();
@@ -109,12 +134,6 @@ class PinService {
   async getUserFish(userId, valdId) {
     return await db.pins.findAll({
       where: { userId: userId, published: 0, valdId },
-      include: [
-        {
-          model: db.users,
-          as: "user",
-        },
-      ],
       order: [["createdAt", "DESC"]],
     });
   }

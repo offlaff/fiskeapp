@@ -1,0 +1,50 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: throwaway
+          MYSQL_DATABASE: fiskeapp_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pthrowaway"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      TEST_DB: fiskeapp_test
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: throwaway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # The same version as in the Dockerfile.
+          node-version: 23.7.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+      - name: Install the MySQL programs the backup test uses
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mysql-client-8.0
+      - run: npm ci
+      - run: npm test
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend

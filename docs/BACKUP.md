@@ -1,0 +1,66 @@
+# Backup and restore
+
+Responsible: the site owner. Take a backup before every production deploy that changes the database, and at least once a week.
+
+A backup holds names, e-mail addresses, password hashes and exact positions. Keep it on an encrypted disk, with one copy somewhere other than the computer that made it. Never put it in Git or a shared folder. Delete backups older than three months.
+
+## What you need once
+
+The MySQL command line programs, version 8. On a Mac:
+
+```bash
+brew install mysql-client@8.4
+export PATH="$(brew --prefix mysql-client@8.4)/bin:$PATH"
+```
+
+Your computer must be able to reach the production database, with `DB`, `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` set in `.env`. Those are the same settings the app uses.
+
+## Take a backup
+
+```bash
+npm run db:backup
+```
+
+This only reads from the database. It saves a new folder in `fiskeapp-backups`, next to the project folder:
+
+| File | Contents |
+|---|---|
+| `database.sql.gz` | Every table |
+| `photos/` | Every catch photo that is on Cloudinary |
+| `backup.json` | Time, number of rows, checksum, and which photo belongs to which address |
+
+The command lists photos it could not save and ends with an error, but the database is still saved. Older photos with a path such as `/images/…` are in `public/images` in the project. A folder without `backup.json` is unfinished, so delete it.
+
+## Test a restore
+
+Do this after the first backup, and then every three months. Use a MySQL server on your own computer, never the production server.
+
+1. Create an empty database, for example `CREATE DATABASE fiskeapp_restore;`.
+2. Point the `DB_*` settings at your own server for this one command:
+
+   ```bash
+   DB=unused DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=... \
+     npm run db:restore -- ../fiskeapp-backups/<folder> fiskeapp_restore
+   ```
+
+3. The command compares the number of rows in every table with the backup, and fails if they differ.
+4. Start the app with `DB=fiskeapp_restore` and the same server settings. Open the map, a catch and the login page.
+5. Note the date in the table below, and delete the test database.
+
+## Recover the live site
+
+The restore command never overwrites a database. Recover to a new one and switch over:
+
+1. Create a new, empty database on the production server.
+2. Run `npm run db:restore -- <backup folder> <new database>`.
+3. Point the site at it: `fly secrets set DB=<new database> --app fiskeapp`. The app restarts.
+4. Run `npm run test:smoke -- https://fiskeapp.fly.dev`, and check a few catches by hand.
+5. Keep the old database until you are sure nothing is missing. Everything saved after the backup exists only there.
+
+If photos are gone from Cloudinary, upload the files in `photos/` again and update `pins.image`. `backup.json` shows which file belongs to which address. There is no command for this yet.
+
+## Restore tests
+
+| Date | Backup | Result |
+|---|---|---|
+| | | |

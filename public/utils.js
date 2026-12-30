@@ -26,3 +26,31 @@ function getSafeImageUrl(value) {
     return "";
   }
 }
+
+// Sends a catch form. Returns the server's answer, or null after telling the
+// user what went wrong. The form keeps its contents either way.
+async function sendCatchForm(url, method, formData) {
+  let response;
+  let data;
+  try {
+    response = await fetch(url, { method, body: formData });
+    data = await response.json();
+  } catch (err) {
+    alert("Fikk ikke kontakt med serveren. Prøv igjen.");
+    return null;
+  }
+
+  if (data.success) {
+    return data;
+  }
+  if (response.status === 401 || data.message === "Invalid token") {
+    alert(
+      "Du er logget ut. Logg inn på nytt i en ny fane, og prøv igjen her.",
+    );
+  } else if (Array.isArray(data.errors) && data.errors.length > 0) {
+    alert(data.errors.map((error) => error.msg).join("\n"));
+  } else {
+    alert("Noe gikk galt. Fangsten er ikke lagret.");
+  }
+  return null;
+}
