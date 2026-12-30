@@ -29,6 +29,8 @@ const app = require("../app");
 const db = require("../db");
 const PinService = require("../services/pinService");
 const AuthService = require("../services/authService");
+const { createSession } = require("../services/sessionService");
+const { createVald } = require("../services/spaceService");
 
 const PNG = Buffer.from("89504e470d0a1a0a0000", "hex");
 const JPEG = Buffer.from("ffd8ffe000104a464946", "hex");
@@ -54,9 +56,7 @@ function send(method, url, { user, fields = {}, image, type } = {}) {
   if (image) {
     body.append("image", new Blob([image], { type }), "photo.png");
   }
-  const headers = user
-    ? { authorization: `Bearer ${authService.createToken(user)}` }
-    : {};
+  const headers = user ? { cookie: user.cookie } : {};
   return fetch(base + url, { method, body, headers });
 }
 
@@ -76,28 +76,25 @@ function createPin(values = {}) {
 
 before(async () => {
   await db.sequelize.sync({ force: true });
-  const vald = await db.vald.create({
-    name: "Test",
-    river: "Test",
-    site: "test",
-  });
-  valdId = vald.id;
+  const space = await createVald({ name: "Test", river: "Test", slug: "test" });
+  valdId = space.valdId;
   await db.species.bulkCreate([{ name: "Laks" }, { name: "Fjellørret" }]);
   users = {};
   for (const [username, role] of [
-    ["owner", "user"],
-    ["other", "user"],
+    ["owner", "member"],
+    ["other", "member"],
     ["boss", "admin"],
   ]) {
-    await authService.registerUser({
+    const user = await authService.registerUser({
       username,
       fullName: username,
       email: `${username}@example.com`,
       password: "correct-password",
-      role,
-      valdId,
+      space,
     });
-    users[username] = await db.users.findOne({ where: { username } });
+    await db.memberships.update({ role }, { where: { userId: user.id } });
+    user.cookie = `token=${await createSession(user.id)}`;
+    users[username] = user;
   }
   server = app.listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
@@ -233,7 +230,7 @@ test("other users and visitors cannot edit a catch", async () => {
 test("the edit form preselects the species, and errors are listed", async () => {
   const pin = await createPin({ speciesId: 2 });
   const page = await fetch(`${base}/edit/${pin.id}`, {
-    headers: { authorization: `Bearer ${authService.createToken(users.boss)}` },
+    headers: { cookie: users.boss.cookie },
   });
   assert.match(await page.text(), /<option selected value="2">/);
 
@@ -264,9 +261,7 @@ test("year filters follow the calendar and the published catches", async () => {
 test("Din oversikt does not return account details", async () => {
   await createPin({ published: false });
   const response = await fetch(`${base}/pins/myPins`, {
-    headers: {
-      authorization: `Bearer ${authService.createToken(users.owner)}`,
-    },
+    headers: { cookie: users.owner.cookie },
   });
   const body = await response.text();
   assert.equal(JSON.parse(body).length, 1);

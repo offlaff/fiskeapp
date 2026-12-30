@@ -12,8 +12,13 @@ function createLimiter(options) {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: getClientKey,
-    handler: (req, res) =>
-      res.status(429).json({ error: "For mange forsøk. Prøv igjen senere." }),
+    handler: (req, res) => {
+      const message = "For mange forsøk. Prøv igjen senere.";
+      const isApi = req.originalUrl.startsWith("/api/");
+      res
+        .status(429)
+        .json({ error: isApi ? { code: "too_many", message } : message });
+    },
     ...options,
   });
 }
@@ -25,7 +30,7 @@ const loginLimiters = [
     limit: 10,
     skipSuccessfulRequests: true,
     keyGenerator: (req) =>
-      `${getClientKey(req)}|${String(req.body?.username).trim().toLowerCase()}`,
+      `${getClientKey(req)}|${String(req.body?.username ?? req.body?.email).trim().toLowerCase()}`,
   }),
   createLimiter({
     windowMs: 15 * 60 * 1000,
@@ -39,4 +44,28 @@ const registerLimiter = createLimiter({
   limit: 20,
 });
 
-module.exports = { loginLimiters, registerLimiter };
+// Messages to an e-mail address, and guesses at links and passwords.
+const accountLimiter = createLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+});
+
+const invitationLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+});
+
+// Per person, so it must come after the login check.
+const createGroupLimiter = createLimiter({
+  keyGenerator: (req) => String(req.user.id),
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: 10,
+});
+
+module.exports = {
+  accountLimiter,
+  createGroupLimiter,
+  invitationLimiter,
+  loginLimiters,
+  registerLimiter,
+};

@@ -1,0 +1,55 @@
+// Who can do what in a group and in a vald. This is the only place that says
+// so: change a row here to change the rule everywhere.
+//
+// Each cell is the lowest role with access, and null means nobody. Roles build
+// on each other, from left to right:
+const ROLES = ["member", "moderator", "admin", "owner"];
+
+const ACCESS = {
+  "members.view": { group: "member", vald: "admin" },
+  "members.viewEmail": { group: null, vald: "admin" },
+  // Accept, remove, and change the role of someone with a lower role.
+  "members.manage": { group: "admin", vald: "admin" },
+  "roles.giveModerator": { group: "admin", vald: "admin" },
+  "roles.giveAdmin": { group: "owner", vald: "owner" },
+  "roles.giveOwner": { group: "owner", vald: "owner" },
+  "invitations.manage": { group: "admin", vald: "admin" },
+  "catches.submit": { group: "member", vald: "member" },
+  "catches.approve": { group: "moderator", vald: "moderator" },
+  "catches.correct": { group: null, vald: "moderator" },
+  "catches.deleteOthers": { group: null, vald: "admin" },
+};
+
+const GIVE_ROLE = {
+  member: "members.manage",
+  moderator: "roles.giveModerator",
+  admin: "roles.giveAdmin",
+  owner: "roles.giveOwner",
+};
+
+function getRank(role) {
+  return ROLES.indexOf(role);
+}
+
+// Unknown actions, types and roles are refused.
+function can(type, role, action) {
+  const lowest = ACCESS[action]?.[type];
+  return Boolean(lowest) && getRank(role) >= getRank(lowest);
+}
+
+function getAllowedActions(type, role) {
+  return Object.keys(ACCESS).filter((action) => can(type, role, action));
+}
+
+function canGiveRole(type, role, newRole) {
+  return Object.hasOwn(GIVE_ROLE, newRole) && can(type, role, GIVE_ROLE[newRole]);
+}
+
+module.exports = {
+  ACCESS,
+  ROLES,
+  can,
+  canGiveRole,
+  getAllowedActions,
+  getRank,
+};

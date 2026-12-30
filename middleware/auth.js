@@ -1,82 +1,61 @@
-const jwt = require("jsonwebtoken");
-const db = require("../db");
+const { can } = require("../services/accessRules");
+const { SESSION_MS, getSessionUser } = require("../services/sessionService");
+const { getRoleInVald } = require("../services/spaceService");
+
+const COOKIE = "token";
 
 function getToken(req) {
-  const authHeader = req.headers["authorization"];
-  const headerToken = authHeader && authHeader.split(" ")[1];
-
-  if (headerToken && headerToken !== "null" && headerToken !== "undefined") {
-    return headerToken;
-  }
-
-  return req.cookies?.token;
+  return req.cookies?.[COOKIE];
 }
 
-async function isAuth(req, res, next) {
-  const token = getToken(req);
+function setSessionCookie(res, token) {
+  res.cookie(COOKIE, token, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: SESSION_MS,
+  });
+}
 
-  if (!token) {
-    return res.status(401).json({ message: "Missing token" });
-  }
+function clearSessionCookie(res) {
+  res.clearCookie(COOKIE);
+}
 
-  try {
-    const userFromJWT = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await db.users.findByPk(parseInt(userFromJWT.id));
+// For the /s/:site pages, after getValdFromParam. Looks up the person's role in
+// this vald on every request, so a removed member loses access at once.
+function requireInVald(action) {
+  return async function (req, res, next) {
+    const token = getToken(req);
+    if (!token) {
+      return res.status(401).json({ message: "Missing token" });
+    }
 
+    const user = await getSessionUser(token);
     if (!user) {
       return res.status(403).json({ message: "Invalid token" });
     }
 
-    if (req.valdId && Number(user.valdId) !== Number(req.valdId)) {
+    const role = await getRoleInVald(user.id, req.valdId);
+    if (!role) {
       return res.status(403).json({ message: "Wrong fishing area" });
     }
-
-    req.user = user;
-    return next();
-  } catch (err) {
-    return res.status(403).json({ message: "Invalid token" });
-  }
-}
-
-function getAuth(req, res, next) {
-  const token = getToken(req);
-
-  if (!token) {
-    return next();
-  }
-
-  try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
-  } catch (err) {
-    req.user = null;
-  }
-  return next();
-}
-
-async function isAdmin(req, res, next) {
-  const token = getToken(req);
-
-  if (!token) {
-    return res.status(401).json({ message: "Missing token" });
-  }
-
-  try {
-    const userFromJWT = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await db.users.findByPk(parseInt(userFromJWT.id));
-
-    if (!user || user.role !== "admin") {
+    if (!can("vald", role, action)) {
       return res.status(403).json({ message: "Admin access required" });
     }
 
-    if (req.valdId && Number(user.valdId) !== Number(req.valdId)) {
-      return res.status(403).json({ message: "Wrong fishing area" });
-    }
-
     req.user = user;
+    req.can = (otherAction) => can("vald", role, otherAction);
     return next();
-  } catch (err) {
-    return res.status(403).json({ message: "Invalid token" });
-  }
+  };
 }
 
-module.exports = { isAdmin, isAuth, getAuth };
+const isAuth = requireInVald("catches.submit");
+const isAdmin = requireInVald("catches.approve");
+
+module.exports = {
+  clearSessionCookie,
+  getToken,
+  isAdmin,
+  isAuth,
+  setSessionCookie,
+};
