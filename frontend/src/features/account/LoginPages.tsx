@@ -9,10 +9,14 @@ import { useState } from "react";
 import { api } from "../../api/client";
 import { acceptInvitation, type User } from "../../api/spaces";
 import { Field, Form, useTitle } from "../../components/ui";
+import { getHomePath } from "../spaces/lastSpace";
 import { useSession } from "./session";
 
 // Where the person was going, or the invitation they are answering.
 export type LoginState = { from?: Location; invitation?: string } | null;
+
+// Pages nobody logs in to reach. People log out from the second one.
+const NOT_DESTINATIONS = /^\/app(\/meg)?\/?$/;
 
 function useFinishLogin() {
   const { setUser, refresh } = useSession();
@@ -33,7 +37,11 @@ function useFinishLogin() {
       return;
     }
     setUser(user);
-    void navigate(state?.from ?? "/app", { replace: true });
+    const from = state?.from;
+    void navigate(
+      from && !NOT_DESTINATIONS.test(from.pathname) ? from : getHomePath(user),
+      { replace: true },
+    );
   };
 }
 

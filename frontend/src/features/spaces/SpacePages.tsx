@@ -25,7 +25,8 @@ import {
   useLoad,
   useTitle,
 } from "../../components/ui";
-import { useSession } from "../account/session";
+import { useSession, useUser } from "../account/session";
+import { saveLastSpace } from "./lastSpace";
 import { getRoleName, getTypeName } from "./text";
 
 type SpaceContext = { space: SpaceDetails; reload: () => void };
@@ -44,6 +45,12 @@ export function SpaceLayout() {
   useEffect(() => {
     if (isApproving && space) reload();
   }, [isApproving]);
+
+  const { id: userId } = useUser();
+  const openSlug = space?.role ? space.slug : null;
+  useEffect(() => {
+    if (openSlug) saveLastSpace(userId, openSlug);
+  }, [openSlug, userId]);
 
   if (error) {
     const isMissing = error instanceof ApiError && error.status === 404;
