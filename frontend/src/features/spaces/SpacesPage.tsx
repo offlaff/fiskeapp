@@ -35,8 +35,8 @@ export function SpacesPage() {
       <VerifyNotice />
       {spaces.length === 0 && (
         <p>
-          Du er ikke med noe sted ennå. Åpne en invitasjon du har fått, eller
-          lag en gruppe.
+          Du er ikke med noe sted ennå. Skann QR-koden ved et vald, åpne en
+          invitasjon du har fått, eller lag en gruppe.
         </p>
       )}
       <SpaceList

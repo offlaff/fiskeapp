@@ -61,6 +61,7 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
 3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0008` as waiting, and no error.
 4. Run `npm run db:migrate` on the restored copy, and compare the number of valds, members and catches it reports with the site. Keep the `SOUTHWEST_*` and `NORTHEAST_*` settings in place, because `0008` copies the map area from them.
 5. Set the address used in e-mail links: `fly secrets set --app fiskeapp --stage APP_URL=https://dertokan.no`.
+   It is also the address in the QR codes on the signs at the valds. **Decide it before any sign is printed.** After that, keep the domain, the `/v/` addresses and each vald's slug working for as long as the signs are up. If the domain changes, let the old one redirect to the new one.
 6. Merge, and press "Run workflow".
 7. Name the owner of each vald, with the production settings: `npm run vald:setup -- --slug kvaestad --owner ...`. Existing admins stay admins, but only an owner can choose new ones.
 
@@ -74,7 +75,7 @@ What this release changes:
 - `JWT_SECRET` is no longer used. Keep it until you are sure you will not go back.
 - Going back works, but the earlier version does not see groups, and changes to roles made there are not copied to the new tables. It does not show new photos, catches in groups or catches with a hidden position. Catches added there are copied when the newer version starts using them again, but approvals and removals made there are not.
 
-**E-mail is not connected yet.** Until a service is chosen and added in `services/mailer.js`, nobody in production can verify an address or reset a password. People can register, log in and join one vald or group, but not create groups or be given a higher role.
+**E-mail is not connected yet.** Until a service is chosen and added in `services/mailer.js`, nobody in production can verify an address or reset a password. People can register, log in and join any open vald and one group, but not create groups or be given a higher role.
 
 ## Set up staging
 

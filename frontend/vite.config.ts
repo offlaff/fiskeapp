@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/api/v1": "http://localhost:3000",
+      "^/v/": "http://localhost:3000",
       "^/s/": {
         target: "http://localhost:3000",
         // React shows the pages it has. The rest still come from Express.

@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const { Op } = require("sequelize");
 const db = require("../db");
+const { getAppUrl } = require("./appUrl");
 const { can, canGiveRole, getAllowedActions, getRank } = require("./accessRules");
 const { endSharesOf } = require("./catchShares");
 const { AppError } = require("./errors");
@@ -256,12 +257,16 @@ async function addMember(user, space, { hasInvitation = false, ...options }) {
   if (space.joinPolicy === "invite" && !hasInvitation) {
     throw forbidden();
   }
-  const others = await db.memberships.count({
-    where: { userId: user.id, status: ["active", "waiting"] },
-    transaction,
-  });
-  if (others > 0) {
-    requireVerified(user);
+  // Anyone can register at an open vald, so asking for a verified address there
+  // would only stop people who already have an account.
+  if (space.joinPolicy !== "open") {
+    const others = await db.memberships.count({
+      where: { userId: user.id, status: ["active", "waiting"] },
+      transaction,
+    });
+    if (others > 0) {
+      requireVerified(user);
+    }
   }
 
   const isAccepted =
@@ -279,6 +284,17 @@ async function addMember(user, space, { hasInvitation = false, ...options }) {
     details: { status: membership.status, hasInvitation },
   });
   return { membership, isNew: true };
+}
+
+// The address on the sign at a vald. Signs stay up for years, so /v/ must keep
+// working even if the pages behind it move. See app.js.
+async function getSignAddress(user, slug) {
+  const { space } = await requireAccess(user, slug, "members.manage");
+  if (space.type !== "vald" || space.joinPolicy === "invite") {
+    throw notFound();
+  }
+  const path = `/v/${encodeURIComponent(space.slug)}`;
+  return { url: new URL(path, getAppUrl()).href };
 }
 
 function joinSpace(user, slug) {
@@ -595,6 +611,7 @@ module.exports = {
   findSpace,
   getInvitation,
   getRoleInVald,
+  getSignAddress,
   getSpace,
   joinSpace,
   leaveSpace,

@@ -499,16 +499,64 @@ test("an invitation stops when it is used up, expired or withdrawn", async () =>
   assert.equal(await accept(user, withdrawn.token), 404);
 });
 
-test("an unverified account can join one place, and create nothing", async () => {
+test("an unverified account can join one group and any open vald", async () => {
   const { slug, admin } = await createGroup();
   const { token } = await invite(slug, admin);
+  const other = await createGroup();
+  const second = await invite(other.slug, other.admin);
   const user = await createUser({ verified: false });
   await expect(403, "POST", "/spaces", { as: user, body: { name: "Gruppe" } });
   await expect(200, "POST", `/invitations/${token}/accept`, { as: user });
-  const refused = await expect(403, "POST", "/spaces/kvaestad/join", {
-    as: user,
-  });
+  const refused = await expect(
+    403,
+    "POST",
+    `/invitations/${second.token}/accept`,
+    { as: user },
+  );
   assert.equal(refused.error.code, "email_not_verified");
+  for (const vald of ["kvaestad", "testvald"]) {
+    const joined = await expect(200, "POST", `/spaces/${vald}/join`, {
+      as: user,
+    });
+    assert.equal(joined.role, "member");
+  }
+});
+
+test("a sign at a vald leads to its page, and joining needs no invitation", async () => {
+  const owner = await createUser();
+  await setupVald({ slug: "skilt", name: "Skilt", river: "Testelva" });
+  await setupVald({ slug: "skilt", owner: owner.email });
+  const { url } = await expect(200, "GET", "/spaces/skilt/sign", { as: owner });
+  assert.equal(new URL(url).pathname, "/v/skilt");
+
+  const response = await fetch(`${app.base}/v/skilt`, { redirect: "manual" });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), "/app/vald/skilt");
+  // It cannot be used to send people to another site.
+  const outside = await fetch(`${app.base}/v/%2F%2Fexample.com`, {
+    redirect: "manual",
+  });
+  assert.equal(
+    outside.headers.get("location"),
+    "/app/vald/%2F%2Fexample.com",
+  );
+
+  // The page can be read before logging in.
+  const seen = await expect(200, "GET", "/spaces/skilt");
+  assert.equal(seen.name, "Skilt");
+  assert.equal(seen.role, null);
+
+  const angler = await createUser({ verified: false });
+  await expect(401, "POST", "/spaces/skilt/join");
+  const joined = await expect(200, "POST", "/spaces/skilt/join", { as: angler });
+  assert.equal(joined.role, "member");
+  // Scanning the same sign again changes nothing.
+  await expect(200, "POST", "/spaces/skilt/join", { as: angler });
+
+  await expect(403, "GET", "/spaces/skilt/sign", { as: angler });
+  await expect(401, "GET", "/spaces/skilt/sign");
+  const group = await createGroup();
+  await expect(404, "GET", `/spaces/${group.slug}/sign`, { as: group.admin });
 });
 
 test("a vald that asks for approval puts new people on a waiting list", async () => {

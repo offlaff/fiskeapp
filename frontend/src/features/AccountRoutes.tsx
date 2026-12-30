@@ -31,8 +31,10 @@ import { ProfilePage } from "./account/ProfilePage";
 import { SessionProvider, useSession } from "./account/session";
 import { InvitationPage } from "./spaces/InvitationPage";
 import { InvitePage, MemberPage, MembersPage } from "./spaces/MemberPages";
+import { SignPage } from "./spaces/SignPage";
 import { AboutPage, SpaceHomePage, SpaceLayout } from "./spaces/SpacePages";
 import { CreateGroupPage, SpacesPage } from "./spaces/SpacesPage";
+import { ValdPage } from "./spaces/ValdPage";
 import "./app.css";
 import "./catches/catches.css";
 
@@ -111,6 +113,7 @@ export function AccountRoutes() {
           <Route element={<ResetPasswordPage />} path="nytt-passord" />
           <Route element={<VerifyEmailPage />} path="bekreft" />
           <Route element={<InvitationPage />} path="invitasjon" />
+          <Route element={<ValdPage />} path="vald/:slug" />
           <Route element={<RequireLogin />}>
             <Route element={<SpacesPage />} index />
             <Route element={<CreateGroupPage />} path="ny-gruppe" />
@@ -129,6 +132,7 @@ export function AccountRoutes() {
               <Route element={<MembersPage />} path="medlemmer" />
               <Route element={<MemberPage />} path="medlemmer/:id" />
               <Route element={<InvitePage />} path="inviter" />
+              <Route element={<SignPage />} path="skilt" />
             </Route>
           </Route>
           <Route element={<NotFoundPage />} path="*" />

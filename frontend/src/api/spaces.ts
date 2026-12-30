@@ -81,6 +81,8 @@ export const createGroup = (name: string) =>
   api<Space>("POST", "/spaces", { name });
 export const joinSpace = (slug: string) =>
   api<Space>("POST", `${path(slug)}/join`);
+export const getSignAddress = (slug: string, signal?: AbortSignal) =>
+  api<{ url: string }>("GET", `${path(slug)}/sign`, undefined, signal);
 export const leaveSpace = (slug: string) => api("POST", `${path(slug)}/leave`);
 
 export const getMembers = (slug: string, signal?: AbortSignal) =>
