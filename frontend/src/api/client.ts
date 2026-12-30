@@ -11,12 +11,12 @@ export class ApiError extends Error {
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
-export async function api<T = void>(
+async function send(
   method: Method,
   path: string,
   body?: unknown,
   signal?: AbortSignal,
-): Promise<T> {
+) {
   // The browser sets the type itself for a form with a photo.
   const isForm = body instanceof FormData;
   let response: Response;
@@ -39,9 +39,8 @@ export async function api<T = void>(
     );
   }
 
-  const data: unknown =
-    response.status === 204 ? undefined : await response.json().catch(() => null);
   if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null);
     const error = (data as { error?: { code: string; message: string } } | null)
       ?.error;
     throw new ApiError(
@@ -50,7 +49,25 @@ export async function api<T = void>(
       error?.message ?? "Noe gikk galt. Prøv igjen.",
     );
   }
-  return data as T;
+  return response;
+}
+
+export async function api<T = void>(
+  ...request: Parameters<typeof send>
+): Promise<T> {
+  const response = await send(...request);
+  return (
+    response.status === 204 ? undefined : await response.json().catch(() => null)
+  ) as T;
+}
+
+export async function apiFile(...request: Parameters<typeof send>) {
+  const response = await send(...request);
+  try {
+    return await response.blob();
+  } catch {
+    throw new ApiError(0, "offline", "Nedlastingen ble avbrutt. Prøv igjen.");
+  }
 }
 
 export function getMessage(error: unknown) {

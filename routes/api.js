@@ -17,6 +17,7 @@ const {
 const accounts = require("../services/accountService");
 const AuthService = require("../services/authService");
 const catches = require("../services/catchService");
+const { exportCatches, getSeasons } = require("../services/catchOverview");
 const { AppError } = require("../services/errors");
 const { handleImageUpload } = require("../services/imageUpload");
 const { canSendMail } = require("../services/mailer");
@@ -25,7 +26,9 @@ const {
   endSession,
   getSessionUser,
 } = require("../services/sessionService");
+const { updateSettings } = require("../services/settingsService");
 const spaces = require("../services/spaceService");
+const { listCommonSpecies } = require("../services/speciesService");
 
 const router = express.Router();
 const authService = new AuthService();
@@ -157,7 +160,7 @@ router.get("/spaces/:slug/catches", async (req, res) => {
 });
 
 router.get("/species", async (req, res) => {
-  res.json(await catches.listSpecies());
+  res.json(await listCommonSpecies());
 });
 
 // Everything below about a group or a vald needs a login.
@@ -228,6 +231,30 @@ router.post(
       .json(await catches.createCatch(req.user, slug, req.body, req.file));
   },
 );
+
+router.get("/spaces/:slug/seasons", async (req, res) => {
+  res.json(await getSeasons(req.user, req.params.slug));
+});
+
+// POST because every download is written to the log.
+router.post("/spaces/:slug/export", async (req, res) => {
+  const { year, withHidden } = req.body;
+  res
+    .type("text/csv")
+    .send(await exportCatches(req.user, req.params.slug, { year, withHidden }));
+});
+
+router.patch("/spaces/:slug/settings", async (req, res) => {
+  const { name, area, species, rules } = req.body;
+  res.json(
+    await updateSettings(req.user, req.params.slug, {
+      name,
+      area,
+      species,
+      rules,
+    }),
+  );
+});
 
 router.get("/spaces/:slug/waiting", async (req, res) => {
   res.json(await catches.listWaiting(req.user, req.params.slug));

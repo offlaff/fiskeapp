@@ -50,6 +50,14 @@
   font-size: 0.6875rem;
 }
 
+/* The area a valdeier has chosen. */
+.app .areaFrame {
+  fill: var(--accent);
+  fill-opacity: 0.08;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
 /* The same green marks what is selected on the map and in the list. */
 .app .pin svg {
   display: block;

@@ -28,6 +28,8 @@ module.exports = (sequelize, DataTypes) => {
     // { southwest: [lat, lng], northeast: [lat, lng] }. Without it the map fits
     // the catches.
     area: DataTypes.JSON,
+    // Fishing rules, as plain text.
+    rules: DataTypes.TEXT,
   });
 
   spaces.associate = function (models) {

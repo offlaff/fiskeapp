@@ -3,17 +3,19 @@ import {
   Marker as LeafletMarker,
   type LatLngBounds,
   type LatLngExpression,
+  type Map as LeafletMap,
 } from "leaflet";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   MapContainer,
   Marker,
+  Rectangle,
   TileLayer,
   useMap,
   useMapEvents,
 } from "react-leaflet";
 import type { Position, SharedCatch } from "../../api/sharedCatches";
-import type { Area } from "../../api/spaces";
+import type { Area, Coordinates } from "../../api/spaces";
 import { addCatchMarkers, HIDDEN_PIN, PIN, type CatchMarkers } from "./markers";
 
 const NORWAY = latLngBounds([57.9, 4.5], [71.3, 31.2]);
@@ -40,11 +42,13 @@ function BaseMap({
   area,
   children,
   label,
+  mapRef,
 }: {
   bounds: LatLngBounds;
   area: Area | null;
   children: ReactNode;
   label: string;
+  mapRef?: Ref<LeafletMap>;
 }) {
   return (
     <div aria-label={label} className="mapBox" role="group">
@@ -52,6 +56,7 @@ function BaseMap({
         bounds={bounds}
         boundsOptions={{ maxZoom: 15, padding: [36, 36] }}
         maxBounds={area ? getAreaBounds(area).pad(0.5) : undefined}
+        ref={mapRef}
         zoomSnap={0.5}
       >
         <TileLayer
@@ -154,6 +159,71 @@ export function PositionMap({
         position={point}
       />
     </BaseMap>
+  );
+}
+
+// A little inside what the person sees, so the frame itself is visible.
+function getVisibleArea(map: LeafletMap): Area {
+  const bounds = map.getBounds().pad(-0.05);
+  const toCorner = ({ lat, lng }: { lat: number; lng: number }): Coordinates => [
+    lat,
+    lng,
+  ];
+  return {
+    southwest: toCorner(bounds.getSouthWest()),
+    northeast: toCorner(bounds.getNorthEast()),
+  };
+}
+
+// Where a vald's map starts. The area is what is on the screen when the button
+// is pressed, so it can be set with one thumb or only the keyboard.
+export function AreaMap({
+  area,
+  positions,
+  onChange,
+}: {
+  area: Area | null;
+  positions: Position[];
+  onChange: (area: Area | null) => void;
+}) {
+  const map = useRef<LeafletMap>(null);
+  // Only where the map starts. It must not move when the area is chosen.
+  const [bounds] = useState(() => getStartBounds(area, positions));
+  return (
+    <div className="stack">
+      <BaseMap
+        area={null}
+        bounds={bounds}
+        label="Kart for å velge området"
+        mapRef={map}
+      >
+        {area && (
+          <Rectangle
+            bounds={getAreaBounds(area)}
+            interactive={false}
+            className="areaFrame"
+          />
+        )}
+      </BaseMap>
+      <div className={area ? "buttons" : "stack"}>
+        <button
+          className="button secondary"
+          onClick={() => map.current && onChange(getVisibleArea(map.current))}
+          type="button"
+        >
+          Bruk dette utsnittet
+        </button>
+        {area && (
+          <button
+            className="button danger"
+            onClick={() => onChange(null)}
+            type="button"
+          >
+            Fjern området
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

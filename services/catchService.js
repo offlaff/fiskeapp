@@ -22,6 +22,8 @@ const {
   requireAccess,
 } = require("./spaceService");
 
+const { listCommonSpecies, listSpecies } = require("./speciesService");
+
 const MAX_LISTED = 1000;
 const MAX_NOTE = 500;
 
@@ -204,14 +206,21 @@ function getFilter({ year, speciesId, bait, search }) {
   return where;
 }
 
-// The catches this person may see in a space: the approved ones, and their own
-// whatever their status. The filters never look at where a catch was taken.
-async function listCatches(user, slug, query) {
-  const { space, role } = await findSpace(user, slug);
+// Finds a space where the viewer may see the approved catches.
+async function findOpenSpace(user, slug) {
+  const found = await findSpace(user, slug);
+  const { space, role } = found;
   const isOpen = space.type === "vald" && space.publicCatches;
   if (!can(space.type, role, "catches.view") && !isOpen) {
     throw forbidden();
   }
+  return found;
+}
+
+// The catches this person may see in a space: the approved ones, and their own
+// whatever their status. The filters never look at where a catch was taken.
+async function listCatches(user, slug, query) {
+  const { space, role } = await findOpenSpace(user, slug);
   const share = {
     ...SHARE,
     where: { spaceId: space.id },
@@ -297,17 +306,12 @@ async function listWaiting(user, slug) {
   return pins.map((pin) => describeCatch(pin, user, role));
 }
 
-async function listSpecies() {
-  const species = await db.species.findAll({ attributes: ["id", "name"] });
-  return species.map(({ id, name }) => ({ id, name }));
-}
-
-async function readInput(body) {
-  const species = await listSpecies();
-  return readCatch(
-    body,
-    species.map((row) => row.id),
-  );
+// A catch may keep the species it has, also after the vald has removed it from
+// its list.
+async function readInput(body, space, pin) {
+  const species = await (space ? listSpecies(space) : listCommonSpecies());
+  const ids = species.map((row) => row.id);
+  return readCatch(body, pin?.speciesId ? [...ids, pin.speciesId] : ids);
 }
 
 // A photo is saved before the catch, because it is slow. If the catch then
@@ -351,13 +355,13 @@ async function repeatSubmission(user, pin, slug, input, body, file) {
 }
 
 async function createCatch(user, slug, body, file) {
-  await requireAccess(user, slug, "catches.submit");
-  const input = await readInput(body);
+  const { space } = await requireAccess(user, slug, "catches.submit");
   const submissionId = getText(body.submissionId);
   if (!/^[0-9a-f]{32}$/.test(submissionId)) {
     throw new AppError(400, "invalid_catch", "Skjemaet mangler et nummer.");
   }
   const earlier = await findSubmission(user, submissionId);
+  const input = await readInput(body, space, earlier);
   if (earlier) {
     return repeatSubmission(user, earlier, slug, input, body, file);
   }
@@ -425,11 +429,11 @@ function requireRevision(share, revision) {
 }
 
 async function updateCatch(user, id, body, file) {
-  const { access } = await findCatch(user, id);
+  const { pin: current, access } = await findCatch(user, id);
   if (!access.canEdit) {
     throw forbidden();
   }
-  const input = await readInput(body);
+  const input = await readInput(body, current.share?.space, current);
   const isResent = getText(body.submissionId) !== "";
   const removesPhoto = body.removePhoto === "true";
 
@@ -571,13 +575,17 @@ async function getPhoto(user, id, isSmall) {
 }
 
 module.exports = {
+  DETAILS,
+  SHARE,
   createCatch,
   deleteCatch,
+  describeCatch,
+  findOpenSpace,
   getCatch,
+  getFilter,
   getPhoto,
   listCatches,
   listOwnCatches,
-  listSpecies,
   listWaiting,
   removeCatch,
   reviewCatch,

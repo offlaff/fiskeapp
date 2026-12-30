@@ -22,6 +22,10 @@ const ACCESS = {
   "catches.remove": { group: "moderator", vald: "moderator" },
   // The person who registered a catch always sees where it was.
   "catches.viewHiddenLocation": { group: null, vald: "moderator" },
+  // Download the list as a file.
+  "catches.export": { group: null, vald: "admin" },
+  // Name, map area, species and fishing rules.
+  "settings.manage": { group: null, vald: "admin" },
 };
 
 const GIVE_ROLE = {

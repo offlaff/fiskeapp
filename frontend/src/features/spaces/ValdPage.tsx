@@ -11,6 +11,7 @@ import {
 } from "../../components/ui";
 import type { LoginState } from "../account/LoginPages";
 import { useSession } from "../account/session";
+import { Rules } from "./SpacePages";
 
 // Where the QR code on the sign at a vald leads. Works without an account.
 // Kept small, because people open it by the river.
@@ -106,6 +107,7 @@ export function ValdPage() {
           </p>
         </>
       )}
+      <Rules space={space} />
       {space.publicCatches && (
         <a href={`/s/${space.slug}`}>Se kartet uten å bli med</a>
       )}

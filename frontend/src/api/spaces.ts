@@ -15,7 +15,9 @@ export type Action =
   | "catches.submit"
   | "catches.approve"
   | "catches.correct"
-  | "catches.remove";
+  | "catches.remove"
+  | "catches.export"
+  | "settings.manage";
 
 export type Coordinates = [latitude: number, longitude: number];
 export type Area = { southwest: Coordinates; northeast: Coordinates };
@@ -33,8 +35,10 @@ export type Space = {
   allowed: Action[];
 };
 
-// Only when one space is asked for, and only for those who may know.
+// Only when one space is asked for. The counts only for those who may know.
 export type SpaceDetails = Space & {
+  rules: string | null;
+  species: Array<{ id: number; name: string }>; // Can be registered here
   memberCount?: number;
   waitingCount?: number;
 };
@@ -83,6 +87,15 @@ export const joinSpace = (slug: string) =>
   api<Space>("POST", `${path(slug)}/join`);
 export const getSignAddress = (slug: string, signal?: AbortSignal) =>
   api<{ url: string }>("GET", `${path(slug)}/sign`, undefined, signal);
+export const updateSettings = (
+  slug: string,
+  settings: {
+    name: string;
+    rules: string;
+    area: Area | null;
+    species: string[];
+  },
+) => api<SpaceDetails>("PATCH", `${path(slug)}/settings`, settings);
 export const leaveSpace = (slug: string) => api("POST", `${path(slug)}/leave`);
 
 export const getMembers = (slug: string, signal?: AbortSignal) =>

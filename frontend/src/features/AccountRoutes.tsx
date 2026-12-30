@@ -31,6 +31,8 @@ import { ProfilePage } from "./account/ProfilePage";
 import { SessionProvider, useSession } from "./account/session";
 import { InvitationPage } from "./spaces/InvitationPage";
 import { InvitePage, MemberPage, MembersPage } from "./spaces/MemberPages";
+import { SeasonsPage } from "./spaces/SeasonsPage";
+import { SettingsPage } from "./spaces/SettingsPage";
 import { SignPage } from "./spaces/SignPage";
 import { AboutPage, SpaceHomePage, SpaceLayout } from "./spaces/SpacePages";
 import { CreateGroupPage, SpacesPage } from "./spaces/SpacesPage";
@@ -128,6 +130,8 @@ export function AccountRoutes() {
                 index
               />
               <Route element={<WaitingPage />} path="godkjenn" />
+              <Route element={<SeasonsPage />} path="sesonger" />
+              <Route element={<SettingsPage />} path="innstillinger" />
               <Route element={<AboutPage />} path="om" />
               <Route element={<MembersPage />} path="medlemmer" />
               <Route element={<MemberPage />} path="medlemmer/:id" />

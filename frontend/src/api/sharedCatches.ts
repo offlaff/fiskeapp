@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, apiFile } from "./client";
 import type { Space } from "./spaces";
 
 export type Bait = "flue" | "sluk" | "wobbler";
@@ -39,16 +39,35 @@ export type CatchList = {
   species: Species[];
 };
 
+// One year and species. weight is the sum for the ones that were weighed.
+export type SeasonRow = {
+  year: number | null;
+  speciesId: number | null;
+  speciesName: string | null;
+  count: number;
+  weighed: number;
+  weight: number;
+  released: number;
+};
+
 const space = (slug: string) => `/spaces/${encodeURIComponent(slug)}`;
 
 export const getCatches = (slug: string, query: string, signal?: AbortSignal) =>
   api<CatchList>("GET", `${space(slug)}/catches?${query}`, undefined, signal);
+export const getSeasons = (slug: string, signal?: AbortSignal) =>
+  api<SeasonRow[]>("GET", `${space(slug)}/seasons`, undefined, signal);
+export const downloadCatches = (
+  slug: string,
+  year: string,
+  withHidden: boolean,
+) => apiFile("POST", `${space(slug)}/export`, { year, withHidden });
 export const getOwnCatches = (signal?: AbortSignal) =>
   api<SharedCatch[]>("GET", "/catches", undefined, signal);
 export const getWaitingCatches = (slug: string, signal?: AbortSignal) =>
   api<SharedCatch[]>("GET", `${space(slug)}/waiting`, undefined, signal);
 export const getCatch = (id: string, signal?: AbortSignal) =>
   api<SharedCatch>("GET", `/catches/${encodeURIComponent(id)}`, undefined, signal);
+// The common ones. A space's own are in SpaceDetails.
 export const getSpecies = (signal?: AbortSignal) =>
   api<Species[]>("GET", "/species", undefined, signal);
 
