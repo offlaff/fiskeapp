@@ -13,6 +13,13 @@ brew install mysql-client@8.4
 export PATH="$(brew --prefix mysql-client@8.4)/bin:$PATH"
 ```
 
+MySQL Workbench for Mac normally includes both programs. To use those instead, check that the files exist and set their paths in `.env`:
+
+```bash
+MYSQLDUMP=/Applications/MySQLWorkbench.app/Contents/MacOS/mysqldump
+MYSQL_CLIENT=/Applications/MySQLWorkbench.app/Contents/MacOS/mysql
+```
+
 Your computer must be able to reach the production database, with `DB`, `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` set in `.env`. Those are the same settings the app uses.
 
 ## Take a backup
