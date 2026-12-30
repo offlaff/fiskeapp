@@ -1,32 +1,36 @@
-// Require the cloudinary library
+const crypto = require("crypto");
 const cloudinary = require("cloudinary").v2;
-const path = require("path");
 
 // Return "https" URLs by setting secure: true
 cloudinary.config({
   secure: true,
 });
-/////////////////////////
-// Uploads an image file
-/////////////////////////
-const uploadImage = async (file) => {
-  const filePath = path.join(__dirname, "./public/images", file);
-  // Use the uploaded file's name as the asset's public ID and
-  // allow overwriting the asset with new versions
+
+// Uploads an image buffer and returns its URL. Throws if the upload fails.
+function uploadImage(buffer) {
   const options = {
-    use_filename: true,
-    unique_filename: false,
-    overwrite: true,
+    public_id: `image_${crypto.randomUUID()}`,
+    resource_type: "image",
+    allowed_formats: ["jpg", "png"],
+    overwrite: false,
+    timeout: 30000,
   };
 
-  try {
-    // Upload the image
-    const result = await cloudinary.uploader.upload(filePath, options);
-
-    return result;
-  } catch (error) {
-    console.error(error);
-  }
-};
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      options,
+      (error, result) => {
+        if (error) {
+          return reject(new Error(error.message || "Cloudinary upload failed"));
+        }
+        if (!result?.secure_url) {
+          return reject(new Error("Cloudinary returned no image URL"));
+        }
+        return resolve(result.secure_url);
+      },
+    );
+    stream.end(buffer);
+  });
+}
 
 module.exports = { uploadImage };

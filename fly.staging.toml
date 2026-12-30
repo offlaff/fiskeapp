@@ -1,0 +1,32 @@
+# The staging site: the same app with its own database and made-up data.
+# Set it up once by following docs/DEPLOYMENT.md.
+
+app = 'fiskeapp-staging'
+primary_region = 'arn'
+
+[env]
+  APP_ENV = 'staging'
+
+# Runs before a new version takes over. If it fails, the old version stays live.
+[deploy]
+  release_command = 'npm run db:migrate'
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    method = 'GET'
+    path = '/healthz'
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '15s'
+
+[[vm]]
+  memory = '512mb'
+  cpu_kind = 'shared'
+  cpus = 1

@@ -1,18 +1,56 @@
-# See https://fly.io/docs/app-guides/continuous-deployment-with-github-actions/
+# Pushing to main tests the code and updates staging. Production only changes
+# when someone presses "Run workflow" on this page in GitHub, and only if the
+# tests and staging pass first. See docs/DEPLOYMENT.md.
+name: Deploy
 
-name: Fly Deploy
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
-  deploy:
-    name: Deploy app
-    runs-on: ubuntu-latest
-    concurrency: deploy-group    # optional: ensure only one action runs at a time
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  staging:
+    needs: tests
+    # Skipped until the staging site exists and STAGING_URL is set in GitHub.
+    if: github.ref == 'refs/heads/main' && vars.STAGING_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl deploy --remote-only
+      - run: flyctl deploy --remote-only --config fly.staging.toml
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
+      - run: node scripts/smoke-test.js "$STAGING_URL"
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+
+  production:
+    needs: [tests, staging]
+    if: >-
+      !cancelled()
+      && github.event_name == 'workflow_dispatch'
+      && github.ref == 'refs/heads/main'
+      && needs.tests.result == 'success'
+      && (needs.staging.result == 'success' || needs.staging.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --remote-only --config fly.toml
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - run: node scripts/smoke-test.js https://dertokan.no

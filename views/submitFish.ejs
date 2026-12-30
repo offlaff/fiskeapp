@@ -136,22 +136,12 @@
         formdata.append("image", image);
       }
 
-      const response = await fetch(`/s/${site}/pins/add-pins/`, {
-        method: "POST",
-        body: formdata,
-      });
-      const data = await response.json();
-      console.log(data);
-      if (data.success) {
+      savebtn.disabled = true;
+      const data = await sendCatchForm(`/s/${site}/pins/add-pins/`, "POST", formdata);
+      savebtn.disabled = false;
+      if (data) {
         alert("Fangsten er sendt til godkjenning");
         window.location.href = `/s/${site}`;
-      }
-      if (!data.success) {
-        data.errors.forEach(error => {
-          let errors = error.msg
-          alert(errors);
-        });
-
       }
     });
 

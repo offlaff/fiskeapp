@@ -11,8 +11,9 @@ const authRoutes = require("./routes/users");
 var cookieParser = require("cookie-parser");
 const bcrypt = require("bcrypt");
 const { isAdmin, isAuth, getAuth } = require("./middleware/auth");
-const fileUpload = require("express-fileupload");
+const PinService = require("./services/pinService");
 const { getValdFromParam } = require("./middleware/vald");
+const pinService = new PinService();
 
 app.use(cookieParser());
 
@@ -29,18 +30,30 @@ function getSafeJson(value) {
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+if (process.env.APP_ENV === "staging") {
+  app.use((req, res, next) => {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+    next();
+  });
+}
+
+// Answers only when the database does. Fly and the smoke test use it.
+app.get("/healthz", async (req, res) => {
+  try {
+    await db.sequelize.query("SELECT 1");
+    res.json({ status: "ok" });
+  } catch (error) {
+    console.error("Health check failed:", error.message);
+    res.status(503).json({ status: "unavailable" });
+  }
+});
+
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/s/:site/users", getValdFromParam, authRoutes);
 app.use("/s/:site/pins", getValdFromParam, pinRoutes);
 
 app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "ejs");
-
-app.use(
-  fileUpload({
-    limits: { fileSize: 50 * 1024 * 1024 },
-  }),
-);
 
 const coords = {
   center: [process.env.CENTER_LAT, process.env.CENTER_LNG],
@@ -62,12 +75,15 @@ app.get("/", (req, res) => {
   res.redirect("/s/kvaestad");
 });
 
-app.get("/s/:site", getValdFromParam, function (req, res, next) {
+app.get("/s/:site", getValdFromParam, async function (req, res, next) {
+  const { years, defaultYears } = await pinService.getYearFilters(req.valdId);
   res.render("index", {
     title: "Express",
     user: req.user,
     coords,
     site: req.params.site,
+    years,
+    defaultYears,
   });
 });
 
@@ -80,12 +96,6 @@ app.get(
     res.render("logout", { title: "Express", user: req.user });
   },
 );
-db.sequelize
-  .sync({ alter: true })
-  .then(() => {})
-  .catch((err) => {
-    console.error("Sync error:", err);
-  });
 
 app.post("/init", async function (req, res) {
   if (
@@ -149,31 +159,46 @@ app.get("/s/:site/register", getValdFromParam, function (req, res, next) {
     site: req.params.site,
   });
 });
-app.get("/s/:site/submitFish", getValdFromParam, isAuth, function (req, res, next) {
-  res.render("submitFish", {
-    title: "Express",
-    user: req.user,
-    coords,
-    site: req.params.site,
-  });
-});
+app.get(
+  "/s/:site/submitFish",
+  getValdFromParam,
+  isAuth,
+  function (req, res, next) {
+    res.render("submitFish", {
+      title: "Express",
+      user: req.user,
+      coords,
+      site: req.params.site,
+    });
+  },
+);
 
-app.get("/s/:site/addFish", getValdFromParam, isAdmin, function (req, res, next) {
-  res.render("addFish", {
-    title: "Express",
-    user: req.user,
-    coords,
-    site: req.params.site,
-  });
-});
+app.get(
+  "/s/:site/addFish",
+  getValdFromParam,
+  isAdmin,
+  function (req, res, next) {
+    res.render("addFish", {
+      title: "Express",
+      user: req.user,
+      coords,
+      site: req.params.site,
+    });
+  },
+);
 
-app.get("/s/:site/addFishUser", getValdFromParam, isAuth, function (req, res, next) {
-  res.render("addFishUser", {
-    title: "Express",
-    user: req.user,
-    site: req.params.site,
-  });
-});
+app.get(
+  "/s/:site/addFishUser",
+  getValdFromParam,
+  isAuth,
+  function (req, res, next) {
+    res.render("addFishUser", {
+      title: "Express",
+      user: req.user,
+      site: req.params.site,
+    });
+  },
+);
 
 app.get("/s/:site/pin/:id", getValdFromParam, async function (req, res) {
   try {

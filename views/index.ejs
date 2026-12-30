@@ -32,18 +32,12 @@
       </button>
     </div>
     <div class="filters">
+      <% years.forEach((year) => { %>
       <div>
-        <input type="checkbox" id="input2024" name="2024" />
-        <label for="2024">2024</label>
+        <input type="checkbox" class="year-filter" id="input<%= year %>" value="<%= year %>" <%= defaultYears.includes(year) ? "checked" : "" %> />
+        <label for="input<%= year %>"><%= year %></label>
       </div>
-      <div>
-        <input type="checkbox" id="input2025" name="2025" checked />
-        <label for="2025">2025</label>
-      </div>
-      <div>
-        <input type="checkbox" id="input2026" name="2026" checked />
-        <label for="2026">2026</label>
-      </div>
+      <% }) %>
     </div>
   </div>
   <h5 id="avgWeight" class="text-center mb-3 mt-3 text-faded h6"></h5>

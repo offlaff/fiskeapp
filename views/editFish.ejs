@@ -40,9 +40,9 @@
       <label for="speciesId">Fiskeslag</label>
       <select name="speciesId" id="speciesId" class="form-control">
         <option value="">Velg art</option>
-        <option value="1">Laks</option>
-        <option value="2">Fjellørret</option>
-        <option value="3">Sjøørret</option>
+        <option <%= pin.speciesId === 1 ? "selected" : "" %> value="1">Laks</option>
+        <option <%= pin.speciesId === 2 ? "selected" : "" %> value="2">Fjellørret</option>
+        <option <%= pin.speciesId === 3 ? "selected" : "" %> value="3">Sjøørret</option>
       </select>
     </div>
     <div class="form-group mb-3">
@@ -55,7 +55,7 @@
     </div>
     <div class="form-group mb-3">
       <label>Informasjon om agn:</label>
-      <input value="<%= pin.baitInfo %>" id="length" type="text" class="form-control" placeholder="Eks. Møresild 16gram" />
+      <input value="<%= pin.baitInfo %>" id="baitInfo" type="text" class="form-control" placeholder="Eks. Møresild 16gram" />
     </div>
     <div class="form-group mb-3">
       <label>Dato (YYYY-MM-DD)</label>
@@ -139,6 +139,7 @@
       formdata.append("speciesId", species);
       formdata.append("length", length);
       formdata.append("bait", bait);
+      formdata.append("baitInfo", document.getElementById("baitInfo").value);
       formdata.append("published", published);
       formdata.append("latitude", pin.latitude);
       formdata.append("longitude", pin.longitude);
@@ -146,13 +147,15 @@
         formdata.append("image", image);
       }
 
-      const response = await fetch(`/s/${site}/pins/edit/` + id, {
-        method: "PATCH",
-        body: formdata,
-      });
-      const data = await response.json();
-      if (data.success) {
-        alert("Endringer lagret");
+      savebtn.disabled = true;
+      const data = await sendCatchForm(`/s/${site}/pins/edit/` + id, "PATCH", formdata);
+      savebtn.disabled = false;
+      if (data) {
+        alert(
+          data.published || user?.role === "admin"
+            ? "Endringer lagret"
+            : "Endringene er lagret og sendt til godkjenning"
+        );
         window.location.href = `/s/${site}`;
       }
     });

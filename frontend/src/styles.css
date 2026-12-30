@@ -1,0 +1,230 @@
+@import url("https://unpkg.com/open-props");
+
+:root {
+  font-family: system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  --primary-0: #f5faed;
+  --primary-1: #ecf1e6;
+  --primary-2: #dee8d4;
+  --primary-3: #c5d3b7;
+  --primary-4: #98ab85;
+  --primary-5: #b8de92;
+  --primary-10: #1d211a;
+
+  background: var(--primary-0) !important;
+  color: var(--primary-10);
+  margin: 0;
+  min-width: 320px;
+}
+
+.nav {
+  background-color: var(--primary-1);
+  border-bottom: 1px solid var(--primary-2);
+  position: relative;
+}
+
+.nav-link.nav-link {
+  color: var(--primary-10);
+  font-weight: 400;
+}
+
+.nav-link.nav-link:hover {
+  background-color: var(--primary-2);
+}
+
+.fangstCallOut {
+  background: var(--primary-1);
+  border-radius: var(--radius-2);
+  box-shadow: var(--shadow-2);
+  display: block;
+  font-size: var(--font-size-1);
+  padding: var(--size-2);
+  position: absolute;
+  right: var(--size-3);
+  top: calc(100% + var(--size-2));
+  z-index: 999;
+}
+
+.fangstCallOut::after {
+  border-bottom: 5px solid var(--primary-1);
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  bottom: 100%;
+  content: "";
+  position: absolute;
+  right: var(--size-3);
+}
+
+.mapPlaceholder {
+  align-items: center;
+  background: linear-gradient(135deg, var(--primary-3), var(--primary-4));
+  color: var(--primary-10);
+  display: flex;
+  font-weight: 600;
+  height: 500px;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+}
+
+.filter-bar-container {
+  align-items: center;
+  background: var(--primary-2);
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  padding: var(--size-3);
+  position: sticky;
+  top: 0;
+  width: 100%;
+  z-index: 3;
+}
+
+.searchContainer {
+  border: 1px solid var(--primary-4);
+  border-radius: 3px;
+  display: flex;
+  flex: 2;
+  max-width: 400px;
+  min-width: 200px;
+  overflow: hidden;
+}
+
+.searchContainer > input {
+  border-bottom-right-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+
+.searchContainer > .btn-app.btn {
+  border-bottom-left-radius: 0 !important;
+  border-color: transparent !important;
+  border-top-left-radius: 0 !important;
+  min-width: max-content;
+}
+
+.btn-app.btn {
+  background-color: var(--primary-2);
+}
+
+.btn-app.btn:hover {
+  background-color: var(--primary-4);
+}
+
+.filters {
+  align-items: center;
+  border: 0;
+  display: flex;
+  gap: var(--size-3);
+  margin: 0;
+  padding: 0;
+}
+
+.filters label {
+  margin-left: 0.25rem;
+}
+
+.averageWeight,
+.statusMessage {
+  margin: 1rem auto;
+  text-align: center;
+}
+
+#cardList {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 1rem;
+  width: 100%;
+}
+
+.fishCard {
+  background-color: var(--primary-2);
+  border: 1px solid transparent;
+  border-radius: 16px;
+  display: flex;
+  max-width: 569px;
+  overflow: hidden;
+  transition: transform 0.15s ease-in-out;
+  width: 100%;
+}
+
+.fishCard:hover {
+  background-color: var(--primary-3);
+  border-color: var(--primary-4);
+  transform: translateY(-1px);
+}
+
+.fishCard > div:first-child {
+  display: flex;
+  flex: 2;
+  flex-direction: column;
+  padding: var(--size-3);
+}
+
+.fishCard > div:last-child {
+  border-radius: 16px;
+  flex: 3;
+  overflow: hidden;
+  position: relative;
+}
+
+.fishCard > div:last-child > div {
+  background-position: center;
+  background-size: cover;
+  filter: blur(16px);
+  inset: 0;
+  position: absolute;
+  transform: scale(1.5);
+}
+
+.fishCard img {
+  border-radius: 16px;
+  box-shadow: 0 0 10px #000;
+  max-height: 150px;
+  min-height: 100px;
+  object-fit: contain;
+  object-position: center;
+  position: relative;
+  width: 100%;
+  z-index: 2;
+}
+
+.fishCard .missingImage {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 100px;
+}
+
+@media (max-width: 600px) {
+  .filter-bar-container {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .searchContainer {
+    max-width: none;
+  }
+
+  .fishCard {
+    flex-direction: column;
+  }
+
+  .fishCard > div:last-child,
+  .fishCard img {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+}
+
+.catchMap {
+  width: 100%;
+  height: 500px;
+}

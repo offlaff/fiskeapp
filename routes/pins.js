@@ -5,54 +5,32 @@ const router = express.Router();
 const PinService = require("../services/pinService");
 const { isAuth, isAdmin } = require("../middleware/auth");
 const pinService = new PinService();
-const multer = require("multer");
-const path = require("path");
-
 const { uploadImage } = require("../cloudinary");
-const imgStorage = multer.diskStorage({
-  destination: "./public/images",
-  filename: (req, file, cb) => {
-    cb(
-      null,
-      file.fieldname + "_" + Date.now() + path.extname(file.originalname),
-    );
-  },
-});
+const { handleImageUpload } = require("../services/imageUpload");
 
-const upload = multer({
-  storage: imgStorage,
-  limits: { fileSize: 4 * 1024 * 1024, fields: 20 },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = ["image/jpeg", "image/png"];
-    if (!allowedTypes.includes(file.mimetype)) {
-      return cb(new Error("Only JPG and PNG images are allowed"));
-    }
-    cb(null, true);
-  },
-});
-
-function handleImageUpload(req, res, next) {
-  upload.single("image")(req, res, (error) => {
-    if (!error) {
-      return next();
-    }
-
-    if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
-      return res.status(400).json({
-        success: false,
-        errors: [{ msg: "Bildet er for stort. Maksimal filstørrelse er 4 MB." }],
-      });
-    }
-
-    return res.status(400).json({
+// Uploads the photo, if there is one. Sends an error response and returns
+// { failed: true } when the upload fails, so the user can try again.
+async function uploadPhoto(req, res) {
+  if (!req.file) {
+    return {};
+  }
+  try {
+    return { image: await uploadImage(req.file.buffer) };
+  } catch (error) {
+    console.error("Image upload failed:", error.message);
+    res.status(502).json({
       success: false,
-      errors: [{ msg: error.message || "Bildet kunne ikke lastes opp." }],
+      errors: [
+        {
+          msg: "Bildet kunne ikke lastes opp, og fangsten er ikke lagret. Prøv igjen, eller lagre uten nytt bilde.",
+        },
+      ],
     });
-  });
+    return { failed: true };
+  }
 }
 
 router.post("/add-pins", isAuth, handleImageUpload, async (req, res) => {
-  let image;
   const { lat, lng, length, weight, bait, name, date, baitInfo, speciesId } =
     req.body;
 
@@ -69,12 +47,9 @@ router.post("/add-pins", isAuth, handleImageUpload, async (req, res) => {
     return res.status(400).json({ success: false, errors });
   }
 
-  if (req.file) {
-    const uploadedimage = await uploadImage(req.file.filename);
-    console.log("got image:", uploadedimage);
-    if (uploadedimage.url) {
-      image = uploadedimage.url;
-    }
+  const { image, failed } = await uploadPhoto(req, res);
+  if (failed) {
+    return;
   }
 
   const parsedWeight = parseFloat(weight?.replace(",", "."));
@@ -99,8 +74,11 @@ router.post("/add-pins", isAuth, handleImageUpload, async (req, res) => {
 
     res.json({ success: true, pin: result });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ success: false });
+    console.error("Saving catch failed:", error.message);
+    res.status(500).json({
+      success: false,
+      errors: [{ msg: "Fangsten kunne ikke lagres. Prøv igjen." }],
+    });
   }
 });
 
@@ -109,7 +87,6 @@ router.get("/", async (req, res) => {
     "SELECT * from pins WHERE published = true AND valdId = :valdId;",
     { replacements: { valdId: req.vald.id } },
   );
-  console.log(result);
   res.json(result[0]);
 });
 
@@ -135,8 +112,6 @@ router.delete("/:id", isAuth, async function (req, res, next) {
 router.get("/myPins", isAuth, async (req, res) => {
   try {
     const myPins = await pinService.getUserFish(req.user.id, req.valdId);
-
-    console.log(myPins);
     res.json(myPins);
   } catch (error) {
     res.status(500).json({ message: "server error" });
@@ -148,7 +123,6 @@ router.get("/unpublished", isAdmin, async (req, res) => {
     "select * from pins WHERE published = false AND valdId = :valdId;",
     { replacements: { valdId: req.valdId } },
   );
-  console.log(result);
   res.json(result[0]);
 });
 
@@ -162,18 +136,17 @@ router.post("/search", async function (req, res) {
     );
 
     res.status(200).json({ results: results, totalResults: results.length });
-  } catch {
-    console.log("Søk feila", error);
+  } catch (error) {
+    console.error("Søk feila:", error.message);
     res.status(500).json({ message: "søk feilet" });
   }
 });
 router.patch(
   "/edit/:id",
   isAuth,
-  upload.single("image"),
+  handleImageUpload,
   async function (req, res) {
     try {
-      let image;
       const user = await db.users.findByPk(req.user.id);
       const isAdmin = user.role === "admin";
 
@@ -189,13 +162,6 @@ router.patch(
         return res.status(403).json({ message: "unauthorized" });
       }
 
-      if (req.file) {
-        const uploadedimage = await uploadImage(req.file.filename);
-        console.log("got image:", uploadedimage);
-        if (uploadedimage.url) {
-          image = uploadedimage.url;
-        }
-      }
       const rawPin = req.body;
 
       const newPin = {
@@ -207,28 +173,44 @@ router.patch(
         latitude: rawPin.latitude,
         longitude: rawPin.longitude,
         baitInfo: rawPin.baitInfo,
-        published: rawPin.published,
         valdId: req.valdId,
         speciesId: rawPin.speciesId,
       };
 
       const response = pinService.validatePin(newPin);
       if (!response.success) {
-        console.log(response.errors);
-        return res.status(400).json(response.errors);
+        return res.status(400).json(response);
       }
+
+      const { image, failed } = await uploadPhoto(req, res);
+      if (failed) {
+        return;
+      }
+
+      // Only an admin decides what is published. When the owner changes a
+      // catch, it goes back to the approval queue.
+      const published = isAdmin
+        ? rawPin.published === undefined
+          ? pin.published
+          : rawPin.published === "true"
+        : false;
 
       await pinService.updatePin({
         ...newPin,
         id: parseInt(req.params.id),
-        image: image,
-        published: isAdmin ? newPin.published : undefined,
+        weight: parseFloat(newPin.weight),
+        length: parseFloat(newPin.length),
+        image,
+        published,
       });
 
-      res.status(200).json({ success: true });
+      res.status(200).json({ success: true, published });
     } catch (err) {
       console.error("Update failed:", err.message);
-      res.status(500).json({ success: false, message: "Server error" });
+      res.status(500).json({
+        success: false,
+        errors: [{ msg: "Endringene kunne ikke lagres. Prøv igjen." }],
+      });
     }
   },
 );
