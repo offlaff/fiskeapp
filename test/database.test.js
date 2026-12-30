@@ -14,7 +14,7 @@ const {
 } = require("./helpers");
 const db = require("../db");
 const { getDatabaseConfig } = require("../config/database");
-const { backup } = require("../scripts/backup");
+const { backup, retryPhotos } = require("../scripts/backup");
 const { migrate } = require("../scripts/migrate");
 const { restore } = require("../scripts/restore");
 const { seed } = require("../scripts/seed-test-data");
@@ -174,6 +174,45 @@ test("a backup can be restored with every row and photo", async () => {
     restore({ ...quiet, directory, target: "unused" }),
     /damaged/,
   );
+});
+
+test("missing photos can be fetched later, without the saved ones", async () => {
+  await migrate(quiet);
+  await seed({ password: PASSWORD });
+  const second = PHOTO.replace("image_1", "image_2");
+  await db.pins.update({ image: PHOTO }, { where: { id: 1 } });
+  await db.pins.update({ image: second }, { where: { id: 2 } });
+  const options = { ...quiet, retryDelay: 1 };
+  let calls = [];
+  let isDown = true;
+  global.fetch = async (url) => {
+    calls.push(String(url));
+    if (isDown && String(url) === second) throw new Error("timeout");
+    return new Response(`photo ${url}`);
+  };
+
+  const { directory, missing } = await backup({ ...options, parent: folder });
+  assert.deepEqual(
+    missing.map((photo) => photo.image),
+    [second],
+  );
+  assert.equal(calls.filter((url) => url === second).length, 3);
+
+  calls = [];
+  isDown = false;
+  const retried = await retryPhotos({ ...options, directory });
+  assert.deepEqual(retried.missing, []);
+  assert.deepEqual(calls, [second]);
+  const { photos, rows } = JSON.parse(
+    fs.readFileSync(path.join(directory, "backup.json"), "utf8"),
+  );
+  assert.equal(rows.pins, 8);
+  for (const photo of photos) {
+    assert.equal(
+      fs.readFileSync(path.join(directory, "photos", photo.file), "utf8"),
+      `photo ${photo.image}`,
+    );
+  }
 });
 
 test("staging refuses a database that is not named staging", () => {

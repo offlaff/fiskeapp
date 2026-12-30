@@ -36,7 +36,7 @@ This only reads from the database. It saves a new folder in `fiskeapp-backups`, 
 | `photos/` | Every catch photo that is on Cloudinary |
 | `backup.json` | Time, number of rows, checksum, and which photo belongs to which address |
 
-The command lists photos it could not save and ends with an error, but the database is still saved. Older photos with a path such as `/images/…` are in `public/images` in the project. A folder without `backup.json` is unfinished, so delete it.
+The command lists photos it could not save and ends with an error, but the database is still saved. To try again for only the missing photos, run `npm run db:photos -- ../fiskeapp-backups/<folder>`. Older photos with a path such as `/images/…` are in `public/images` in the project. A folder without `backup.json` is unfinished, so delete it.
 
 ### With MySQL Workbench instead
 

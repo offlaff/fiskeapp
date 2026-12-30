@@ -54,9 +54,12 @@ Going back does not undo migrations. If data was damaged, follow "Recover the li
 
 ## First production deploy with migrations
 
-1. Take a backup and test the restore.
-2. Run `npm run db:status` with the production settings. It should print `Waiting: 0001-baseline.js` and no error.
-3. Deploy. The only database change is a new table, `schema_migrations`.
+Fly's own GitHub connection has also deployed every push to `main`, separately from GitHub Actions. While it is on, a push reaches production without passing the tests.
+
+1. Turn off automatic deployment for `fiskeapp` in the Fly dashboard, before anything is merged to `main`.
+2. Take a backup and test the restore.
+3. Run `npm run db:status` with the production settings, or on a restored copy. It should print `Waiting: 0001-baseline.js` and no error.
+4. Merge, and press "Run workflow". The only database change is a new table, `schema_migrations`.
 
 ## Set up staging
 

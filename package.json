@@ -10,6 +10,7 @@
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed-test-data.js",
     "db:backup": "node scripts/backup.js",
+    "db:photos": "node scripts/backup.js --photos",
     "db:restore": "node scripts/restore.js",
     "db:duplicate-indexes": "node scripts/drop-duplicate-indexes.js"
   },

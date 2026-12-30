@@ -3,6 +3,8 @@
 //
 //   npm run db:backup                     saves next to the project folder
 //   npm run db:backup -- /path/to/folder  saves somewhere else
+//   npm run db:photos -- /path/to/backup  tries again for photos that are
+//                                         missing from an earlier backup
 //
 // The backup holds names, e-mail addresses, password hashes and exact
 // positions, so it is kept outside the project folder and never committed.
@@ -17,6 +19,9 @@ const mysql = require("mysql2/promise");
 const { getDatabaseConfig } = require("../config/database");
 
 const PHOTO_HOST = "res.cloudinary.com";
+const PHOTO_ATTEMPTS = 3;
+const PHOTO_TIMEOUT = 2 * 60 * 1000;
+const PHOTOS_AT_ONCE = 3;
 const DEFAULT_PARENT = path.join(__dirname, "../../fiskeapp-backups");
 
 async function countRows(connection) {
@@ -82,7 +87,7 @@ async function dumpDatabase(config, file) {
   ]);
 }
 
-async function savePhoto(image, directory) {
+async function savePhoto(image, directory, retryDelay) {
   let url;
   try {
     url = new URL(image);
@@ -93,41 +98,104 @@ async function savePhoto(image, directory) {
     return { image, status: `not on ${PHOTO_HOST}` };
   }
   url.protocol = "https:";
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
-    if (!response.ok) {
-      return { image, status: `failed with ${response.status}` };
+  const id = crypto.createHash("sha256").update(image).digest("hex");
+  const file = `${id.slice(0, 16)}${path.extname(url.pathname)}`;
+
+  let status;
+  for (let attempt = 1; attempt <= PHOTO_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(PHOTO_TIMEOUT),
+      });
+      if (response.ok) {
+        await fs.promises.writeFile(
+          path.join(directory, file),
+          Buffer.from(await response.arrayBuffer()),
+        );
+        return { image, status: "saved", file };
+      }
+      status = `failed with ${response.status}`;
+      if (response.status === 404) break;
+    } catch (error) {
+      status = `failed: ${error.cause?.code || error.message}`;
     }
-    const id = crypto.createHash("sha256").update(image).digest("hex");
-    const file = `${id.slice(0, 16)}${path.extname(url.pathname)}`;
-    await fs.promises.writeFile(
-      path.join(directory, file),
-      Buffer.from(await response.arrayBuffer()),
-    );
-    return { image, status: "saved", file };
-  } catch (error) {
-    return { image, status: `failed: ${error.message}` };
+    if (attempt < PHOTO_ATTEMPTS) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelay * attempt));
+    }
   }
+  return { image, status };
 }
 
-async function savePhotos(connection, directory) {
-  const [rows] = await connection.query(
-    `SELECT DISTINCT BINARY image AS image FROM pins
-    WHERE image IS NOT NULL AND image <> ''`,
-  );
-  const images = rows.map((row) => row.image.toString());
-  fs.mkdirSync(directory, { mode: 0o700 });
+async function savePhotos(images, directory, { log, retryDelay = 2000 }) {
   const photos = [];
-  for (let i = 0; i < images.length; i += 5) {
-    const batch = images.slice(i, i + 5);
+  for (let i = 0; i < images.length; i += PHOTOS_AT_ONCE) {
+    const batch = images.slice(i, i + PHOTOS_AT_ONCE);
     photos.push(
-      ...(await Promise.all(batch.map((image) => savePhoto(image, directory)))),
+      ...(await Promise.all(
+        batch.map((image) => savePhoto(image, directory, retryDelay)),
+      )),
     );
+    log(`Photos: ${photos.length} of ${images.length} tried`);
   }
   return photos;
 }
 
-async function backup({ parent = DEFAULT_PARENT, log = console.log } = {}) {
+async function getImages(connection) {
+  const [rows] = await connection.query(
+    `SELECT DISTINCT BINARY image AS image FROM pins
+    WHERE image IS NOT NULL AND image <> ''`,
+  );
+  return rows.map((row) => row.image.toString());
+}
+
+function reportPhotos(photos, log) {
+  const missing = photos.filter((photo) => photo.status !== "saved");
+  log(`Photos: ${photos.length - missing.length} of ${photos.length} saved`);
+  missing.forEach((photo) => log(`  ${photo.image}: ${photo.status}`));
+  return missing;
+}
+
+function writeManifest(directory, manifest) {
+  // Renaming keeps the old file whole if this is interrupted.
+  const file = path.join(directory, "backup.json");
+  fs.writeFileSync(`${file}.new`, JSON.stringify(manifest, null, 2), {
+    mode: 0o600,
+  });
+  fs.renameSync(`${file}.new`, file);
+}
+
+// Tries again for the photos an earlier backup is missing. It uses the
+// addresses in backup.json, so it needs no database.
+async function retryPhotos({ directory, log = console.log, retryDelay }) {
+  if (!directory) {
+    throw new Error("Give the backup folder.");
+  }
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(directory, "backup.json"), "utf8"),
+  );
+  const images = manifest.photos
+    .filter((photo) => photo.status !== "saved")
+    .map((photo) => photo.image);
+  const results = new Map(
+    (
+      await savePhotos(images, path.join(directory, "photos"), {
+        log,
+        retryDelay,
+      })
+    ).map((photo) => [photo.image, photo]),
+  );
+  manifest.photos = manifest.photos.map(
+    (photo) => results.get(photo.image) || photo,
+  );
+  writeManifest(directory, manifest);
+  return { missing: reportPhotos(manifest.photos, log) };
+}
+
+async function backup({
+  parent = DEFAULT_PARENT,
+  log = console.log,
+  retryDelay,
+} = {}) {
   const config = getDatabaseConfig();
   const createdAt = new Date().toISOString();
   const directory = path.join(
@@ -144,38 +212,38 @@ async function backup({ parent = DEFAULT_PARENT, log = console.log } = {}) {
     if (JSON.stringify(await countRows(connection)) !== JSON.stringify(rows)) {
       throw new Error("Someone saved data during the backup. Run it again.");
     }
-    const photos = await savePhotos(connection, path.join(directory, "photos"));
-
-    // Written last, so a folder without it is an unfinished backup.
-    fs.writeFileSync(
-      path.join(directory, "backup.json"),
-      JSON.stringify(
-        {
-          createdAt,
-          database: config.database,
-          sha256: await hashFile(file),
-          rows,
-          photos,
-        },
-        null,
-        2,
-      ),
-      { mode: 0o600 },
+    const photoDirectory = path.join(directory, "photos");
+    fs.mkdirSync(photoDirectory, { mode: 0o700 });
+    const photos = await savePhotos(
+      await getImages(connection),
+      photoDirectory,
+      { log, retryDelay },
     );
 
-    const missing = photos.filter((photo) => photo.status !== "saved");
+    // Written last, so a folder without it is an unfinished backup.
+    writeManifest(directory, {
+      createdAt,
+      database: config.database,
+      sha256: await hashFile(file),
+      rows,
+      photos,
+    });
+
     log(`Saved ${directory}`);
     log(`Rows: ${JSON.stringify(rows)}`);
-    log(`Photos: ${photos.length - missing.length} of ${photos.length} saved`);
-    missing.forEach((photo) => log(`  ${photo.image}: ${photo.status}`));
-    return { directory, rows, photos, missing };
+    return { directory, rows, photos, missing: reportPhotos(photos, log) };
   } finally {
     await connection.end();
   }
 }
 
 if (require.main === module) {
-  backup({ parent: process.argv[2] })
+  const [first, second] = process.argv.slice(2);
+  const work =
+    first === "--photos"
+      ? retryPhotos({ directory: second })
+      : backup({ parent: first });
+  work
     .then(({ missing }) => {
       if (missing.length > 0) {
         console.error("The database is saved, but some photos are not.");
@@ -188,4 +256,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { backup, countRows, hashFile };
+module.exports = { backup, countRows, hashFile, retryPhotos };
