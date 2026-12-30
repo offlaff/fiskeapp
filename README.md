@@ -20,6 +20,10 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
   - Map coordinates
 - One account for every group and vald, with verified e-mail and password reset
 - Groups that only members can see, joined by invitation link
+- Catches shared in a group or a vald, with approval where the vald wants it
+- A choice between showing the exact position and hiding it
+- Photos without location data, shown only to those who may see the catch
+- Unsent catches kept on the phone until there is coverage
 - Member, moderator, admin and owner roles, separate in each group and vald
 - Admin moderation of unpublished catches
 - Edit and delete catches
@@ -141,7 +145,7 @@ The root route redirects to:
 
 ### The new app
 
-Accounts, groups and members are in the React app in `frontend/`. For development, run it beside the server and open http://localhost:5173/app:
+Accounts, groups, members and shared catches are in the React app in `frontend/`. For development, run it beside the server and open http://localhost:5173/app:
 
 ```bash
 npm ci --prefix frontend
@@ -151,6 +155,8 @@ npm run dev --prefix frontend
 `npm run build --prefix frontend` builds it, and the server then shows it at http://localhost:3000/app. Set `APP_URL` to the address you use. It is the start of the links in e-mails.
 
 No e-mail service is connected. Outside production, e-mails are printed in the server's terminal.
+
+Photos go to Cloudinary. To try the app without it, set `PHOTO_DIR` to a folder on your computer. It is ignored in production.
 
 `services/accessRules.js` lists what each role may do. Change a rule there, and nowhere else.
 

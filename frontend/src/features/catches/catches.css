@@ -1,0 +1,335 @@
+/* Catches and maps in the new app. Colours come from app.css. */
+.app .tabs a {
+  white-space: nowrap;
+}
+
+.app .content .visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px !important; /* The fields in app.css are full width. */
+}
+
+.app .withIcon {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.app .button.withIcon {
+  justify-content: center;
+}
+
+.app .pair {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* isolation keeps the map's own layers under the menu. */
+.app .mapBox {
+  background: #dfe9cf;
+  border: 1px solid var(--line);
+  border-radius: 1.125rem;
+  height: 20rem;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.app .mapBox .leaflet-container {
+  background: none;
+  font: inherit;
+  height: 100%;
+}
+
+.app .mapBox .leaflet-control-attribution {
+  font-size: 0.6875rem;
+}
+
+/* The same green marks what is selected on the map and in the list. */
+.app .pin svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+  height: 100%;
+  margin: 0 auto;
+}
+
+.app .pin .drop {
+  fill: var(--accent);
+  stroke: var(--card);
+  stroke-width: 2.5;
+}
+
+.app .pin .fish {
+  fill: var(--on-accent);
+}
+
+.app .pin .shackle {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 2.5;
+}
+
+.app .pin.isSelected .drop {
+  fill: var(--selected);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.app .pin.isSelected .fish {
+  fill: var(--accent);
+}
+
+.app .pin.isSelected .shackle {
+  stroke: var(--accent);
+}
+
+.app .cluster {
+  align-items: center;
+  background: var(--accent);
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  color: var(--on-accent);
+  display: flex;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  justify-content: center;
+}
+
+.app .cluster.isSelected {
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.app .pin:focus-visible,
+.app .cluster:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.app .catchItem.isSelected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.app .catchItem.isSelected .catchText {
+  background: var(--selected);
+}
+
+.app .catches {
+  display: grid;
+  gap: 1rem;
+}
+
+.app .mapColumn {
+  min-width: 0;
+  position: relative;
+}
+
+.app .catches .mapBox {
+  height: 45dvh;
+  min-height: 16rem;
+}
+
+/* Under the map on a phone, so it never covers the pin. */
+.app .panel.selected {
+  align-items: flex-start;
+  display: flex;
+  margin-top: 0.75rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.app .selected .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.app .selected b {
+  display: block;
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+.app .selected a {
+  color: inherit;
+  display: block;
+  padding: 0.75rem 1rem;
+  text-decoration: none;
+}
+
+.app .selected a + a {
+  border-top: 1px solid var(--line);
+}
+
+.app .selected strong {
+  display: block;
+  text-decoration: underline;
+}
+
+.app .selected button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.5rem;
+  flex: none;
+  height: 3rem;
+  position: sticky;
+  top: 0;
+  width: 3rem;
+}
+
+.app .filters {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.app .filters input {
+  grid-column: 1 / -1;
+}
+
+.app .filters select {
+  padding: 0 0.5rem;
+}
+
+.app .panel.catchItem {
+  color: inherit;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  padding: 0;
+  text-decoration: none;
+}
+
+.app .catchItem img {
+  aspect-ratio: 16 / 9;
+  background: var(--primary-2);
+  display: block;
+  object-fit: cover;
+  width: 100%;
+}
+
+.app .catchText {
+  align-items: flex-end;
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.875rem;
+}
+
+.app .catchText .grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app .catchText .grow > * {
+  display: block;
+}
+
+.app .catchText strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.app .catchText .grow span,
+.app .catchAside .withIcon {
+  color: var(--quiet);
+}
+
+.app .catchAside {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  max-width: 45%;
+  text-align: right;
+}
+
+.app .catchAside .icon {
+  height: 1.125rem;
+  width: 1.125rem;
+}
+
+.app .status {
+  color: #6b4300;
+}
+
+.app .catchPhoto {
+  background: var(--primary-2);
+  border-radius: 1.125rem;
+  max-height: 70dvh;
+  object-fit: contain;
+  width: 100%;
+}
+
+.app .facts {
+  margin: 0;
+}
+
+.app .panel.facts {
+  padding: 0.25rem 1rem;
+}
+
+.app .facts > div {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  padding: 0.625rem 0;
+}
+
+.app .facts > div + div {
+  border-top: 1px solid var(--primary-2);
+}
+
+.app .facts dt {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.app .facts dd {
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 50rem) {
+  .app .content main.catches {
+    max-width: none;
+  }
+}
+
+/* Map and list side by side, with the map in view while the list scrolls. */
+@media (min-width: 70rem) {
+  .app .content main.catches {
+    align-items: start;
+    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr) 26rem;
+  }
+
+  .app .mapColumn {
+    position: sticky;
+    top: 1.75rem;
+  }
+
+  .app .catches .mapBox {
+    height: calc(100dvh - 3.5rem);
+  }
+
+  .app .panel.selected {
+    left: 4.5rem;
+    margin: 0;
+    max-height: 40%;
+    max-width: 24rem;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.75rem;
+  }
+}

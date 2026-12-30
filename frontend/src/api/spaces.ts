@@ -11,7 +11,14 @@ export type Action =
   | "roles.giveAdmin"
   | "roles.giveOwner"
   | "invitations.manage"
-  | "catches.approve";
+  | "catches.view"
+  | "catches.submit"
+  | "catches.approve"
+  | "catches.correct"
+  | "catches.remove";
+
+export type Coordinates = [latitude: number, longitude: number];
+export type Area = { southwest: Coordinates; northeast: Coordinates };
 
 export type Space = {
   slug: string;
@@ -20,10 +27,20 @@ export type Space = {
   joinPolicy: "invite" | "request" | "open";
   role: Role | null;
   isWaiting: boolean;
+  needsApproval: boolean;
+  publicCatches: boolean;
+  area: Area | null;
   allowed: Action[];
 };
 
+// Only when one space is asked for, and only for those who may know.
+export type SpaceDetails = Space & {
+  memberCount?: number;
+  waitingCount?: number;
+};
+
 export type User = {
+  id: number;
   name: string;
   email: string;
   emailVerified: boolean;
@@ -59,7 +76,7 @@ export type InvitationPreview = {
 const path = (slug: string) => `/spaces/${encodeURIComponent(slug)}`;
 
 export const getSpace = (slug: string, signal?: AbortSignal) =>
-  api<Space>("GET", path(slug), undefined, signal);
+  api<SpaceDetails>("GET", path(slug), undefined, signal);
 export const createGroup = (name: string) =>
   api<Space>("POST", "/spaces", { name });
 export const joinSpace = (slug: string) =>

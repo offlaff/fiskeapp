@@ -24,7 +24,7 @@ A failing test stops both sites from being updated. A failing migration or healt
 
 ## Database changes
 
-Add a file to `migrations/` with the next number, such as `0005-catches.js`:
+Add a file to `migrations/` with the next number, such as `0009-reports.js`:
 
 ```js
 module.exports = {
@@ -58,8 +58,8 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
 
 1. Turn off automatic deployment for `fiskeapp` in the Fly dashboard, before anything is merged to `main`.
 2. Take a backup and test the restore.
-3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0004` as waiting, and no error.
-4. Run `npm run db:migrate` on the restored copy, and compare the number of valds and members it reports with the site.
+3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0008` as waiting, and no error.
+4. Run `npm run db:migrate` on the restored copy, and compare the number of valds, members and catches it reports with the site. Keep the `SOUTHWEST_*` and `NORTHEAST_*` settings in place, because `0008` copies the map area from them.
 5. Set the address used in e-mail links: `fly secrets set --app fiskeapp --stage APP_URL=https://dertokan.no`.
 6. Merge, and press "Run workflow".
 7. Name the owner of each vald, with the production settings: `npm run vald:setup -- --slug kvaestad --owner ...`. Existing admins stay admins, but only an owner can choose new ones.
@@ -67,10 +67,12 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
 What this release changes:
 
 - `0001` adds the table `schema_migrations`. `0002` adds two columns to `users`. `0003` adds the tables for groups, members, invitations and sessions. `0004` copies valds and their users into them. Nothing is removed.
+- `0005` adds settings for approval, public catches and map area to each group and vald. `0006` adds the tables for shared catches and photos. `0007` adds two columns to `pins`. `0008` turns approval and public catches on for every vald, and copies each vald's catches into the new table. The catches themselves are not changed.
+- New photos are stored in Cloudinary so that only the server can fetch them. Older photos keep the public address they have.
 - **The version running before this release must be one that does not change tables at start.** Older ones remove the new columns.
 - Everyone must log in again.
 - `JWT_SECRET` is no longer used. Keep it until you are sure you will not go back.
-- Going back works, but the earlier version does not see groups, and changes to roles made there are not copied to the new tables.
+- Going back works, but the earlier version does not see groups, and changes to roles made there are not copied to the new tables. It does not show new photos, catches in groups or catches with a hidden position. Catches added there are copied when the newer version starts using them again, but approvals and removals made there are not.
 
 **E-mail is not connected yet.** Until a service is chosen and added in `services/mailer.js`, nobody in production can verify an address or reset a password. People can register, log in and join one vald or group, but not create groups or be given a higher role.
 

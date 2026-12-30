@@ -17,13 +17,24 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
 } from "./account/LoginPages";
+import {
+  EditCatchPage,
+  NewCatchPage,
+} from "./catches/CatchFormPages";
+import {
+  OwnCatchesPage,
+  SpaceCatchesPage,
+  WaitingPage,
+} from "./catches/CatchListPages";
+import { CatchPage } from "./catches/CatchPage";
 import { ProfilePage } from "./account/ProfilePage";
 import { SessionProvider, useSession } from "./account/session";
 import { InvitationPage } from "./spaces/InvitationPage";
 import { InvitePage, MemberPage, MembersPage } from "./spaces/MemberPages";
-import { SpaceHomePage, SpaceLayout } from "./spaces/SpacePages";
+import { AboutPage, SpaceHomePage, SpaceLayout } from "./spaces/SpacePages";
 import { CreateGroupPage, SpacesPage } from "./spaces/SpacesPage";
 import "./app.css";
+import "./catches/catches.css";
 
 function RequireLogin() {
   const { user, error, refresh } = useSession();
@@ -43,7 +54,8 @@ function RequireLogin() {
     return <Navigate replace state={{ from: location }} to="/app/logg-inn" />;
   }
   // A group's own pages belong under the first item too.
-  const isInSpaces = !location.pathname.startsWith("/app/meg");
+  const isInSpaces = /^\/app(\/(sted|ny-gruppe).*)?\/?$/.test(location.pathname);
+  const slug = location.pathname.match(/^\/app\/sted\/([^/]+)/)?.[1];
   return (
     <div className="shell">
       <nav aria-label="Hovedmeny" className="mainNav">
@@ -55,6 +67,17 @@ function RequireLogin() {
           <Icon name="groups" />
           Grupper og vald
         </Link>
+        <NavLink
+          className={({ isActive }) => (isActive ? "active" : "primary")}
+          to={slug ? `/app/ny-fangst?sted=${slug}` : "/app/ny-fangst"}
+        >
+          <Icon name="plus" />
+          Registrer
+        </NavLink>
+        <NavLink to="/app/fangster">
+          <Icon name="fish" />
+          Mine fangster
+        </NavLink>
         <NavLink to="/app/meg">
           <Icon name="me" />
           Meg
@@ -92,8 +115,17 @@ export function AccountRoutes() {
             <Route element={<SpacesPage />} index />
             <Route element={<CreateGroupPage />} path="ny-gruppe" />
             <Route element={<ProfilePage />} path="meg" />
+            <Route element={<NewCatchPage />} path="ny-fangst" />
+            <Route element={<OwnCatchesPage />} path="fangster" />
+            <Route element={<CatchPage />} path="fangst/:id" />
+            <Route element={<EditCatchPage />} path="fangst/:id/rediger" />
             <Route element={<SpaceLayout />} path="sted/:slug">
-              <Route element={<SpaceHomePage />} index />
+              <Route
+                element={<SpaceHomePage catches={<SpaceCatchesPage />} />}
+                index
+              />
+              <Route element={<WaitingPage />} path="godkjenn" />
+              <Route element={<AboutPage />} path="om" />
               <Route element={<MembersPage />} path="medlemmer" />
               <Route element={<MemberPage />} path="medlemmer/:id" />
               <Route element={<InvitePage />} path="inviter" />
