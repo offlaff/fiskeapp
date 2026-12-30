@@ -247,8 +247,13 @@
   width: 100%;
 }
 
+/* Only where cards stand side by side, see below. In a single column it would
+   just be more to scroll past. */
+.app .noPhoto {
+  display: none;
+}
+
 .app .catchText {
-  align-items: flex-end;
   display: flex;
   gap: 0.75rem;
   padding: 0.75rem 1rem 0.875rem;
@@ -279,6 +284,7 @@
   align-items: flex-end;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   max-width: 45%;
   text-align: right;
 }
@@ -374,8 +380,32 @@
     grid-column: auto;
   }
 
+  /* Every card in a row has the same size, with or without a photo. */
   .app .catchGrid {
-    align-items: start;
     grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  }
+
+  .app .catchGrid .catchItem {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app .catchGrid .catchText {
+    flex: 1;
+  }
+
+  .app .catchGrid .noPhoto {
+    align-items: center;
+    aspect-ratio: 16 / 9;
+    background: #e6f1d8;
+    color: #9db58a;
+    display: flex;
+    justify-content: center;
+  }
+
+  .app .catchGrid .noPhoto .icon {
+    height: 3.5rem;
+    stroke-width: 1.25;
+    width: 3.5rem;
   }
 }
