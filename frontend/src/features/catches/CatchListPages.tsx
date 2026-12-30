@@ -11,7 +11,7 @@ import { useSpace } from "../spaces/SpacePages";
 import { formatDate } from "../spaces/text";
 import { CatchItem } from "./CatchItem";
 import { CatchesMap } from "./maps";
-import { BAIT_NAMES, getSummary, getTitle } from "./text";
+import { BAIT_NAMES, getSmallPhoto, getSummary, getTitle } from "./text";
 
 const FILTERS = ["search", "year", "speciesId", "bait"];
 const SEARCH_DELAY = 300;
@@ -166,8 +166,11 @@ export function SpaceCatchesPage() {
               )}
               {selected.map((item) => (
                 <Link key={item.id} to={`/app/fangst/${item.id}`}>
-                  <strong>{getTitle(item)}</strong>
-                  <span>{getSummary(item)}</span>
+                  {item.photo && <img alt="" src={getSmallPhoto(item.photo)} />}
+                  <span className="grow">
+                    <strong>{getTitle(item)}</strong>
+                    <span>{getSummary(item)}</span>
+                  </span>
                 </Link>
               ))}
             </div>

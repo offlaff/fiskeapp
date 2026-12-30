@@ -862,3 +862,11 @@ test("an admin changes the vald's settings, but never its address", async () => 
   });
   assert.equal((await expect(200, "GET", `/spaces/${slug}`)).name, "Nytt navn");
 });
+
+test("a space after an old name is not shown", async () => {
+  const { slug, fisher, member } = await createSpace("group");
+  const item = await submit(slug, fisher);
+  await db.pins.update({ name: "Test Fisker " }, { where: { id: item.id } });
+  const list = await expect(200, "GET", `/spaces/${slug}/catches`, { as: member });
+  assert.equal(list.catches[0].name, "Test Fisker");
+});

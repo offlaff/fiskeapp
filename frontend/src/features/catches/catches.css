@@ -167,9 +167,26 @@
 
 .app .selected a {
   color: inherit;
-  display: block;
+  display: flex;
+  gap: 0.875rem;
+  overflow-wrap: anywhere;
   padding: 0.75rem 1rem;
   text-decoration: none;
+}
+
+.app .selected img {
+  align-self: flex-start;
+  aspect-ratio: 1;
+  background: var(--primary-2);
+  border-radius: 0.625rem;
+  flex: none;
+  object-fit: cover;
+  width: 5rem;
+}
+
+/* One catch by itself has room for a larger photo. */
+.app .selected a:only-child img {
+  width: 8rem;
 }
 
 .app .selected a + a {
@@ -335,6 +352,11 @@
   .app .catches .panel.selected {
     margin: 0.75rem auto 0;
     max-width: 40rem;
+  }
+
+  .app .selected a:only-child img {
+    aspect-ratio: 4 / 3;
+    width: 17rem;
   }
 
   .app .catchList {

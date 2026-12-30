@@ -102,7 +102,7 @@ function describeCatch(pin, user, role) {
   const space = pin.share?.space;
   return {
     id: pin.id,
-    name: pin.name,
+    name: pin.name?.trim() ?? null, // Old names may end with a space.
     speciesId: pin.speciesId,
     speciesName: pin.species?.name ?? null,
     weight: pin.weight,
