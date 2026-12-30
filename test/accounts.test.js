@@ -379,6 +379,14 @@ test("a removed member loses access at once, and needs an admin to return", asyn
   assert.deepEqual(waiting.allowed, []);
   await expect(403, "GET", `/spaces/${slug}/members`, { as: moderator });
   await expect(403, "GET", `/spaces/${slug}/invitations`, { as: moderator });
+
+  // Withdrawing and trying again does not get around the admin.
+  await expect(204, "POST", `/spaces/${slug}/leave`, { as: moderator });
+  await expect(404, "GET", `/spaces/${slug}`, { as: moderator });
+  const again = await expect(200, "POST", `/invitations/${token}/accept`, {
+    as: moderator,
+  });
+  assert.equal(again.isWaiting, true);
   await expect(
     204,
     "POST",

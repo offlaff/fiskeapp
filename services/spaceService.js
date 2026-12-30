@@ -298,7 +298,10 @@ function leaveSpace(user, slug) {
     if (!["active", "waiting"].includes(membership?.status)) {
       throw notFound();
     }
-    await endMembership(space, membership, "left", options.transaction);
+    // Someone who withdraws while waiting may have been removed earlier, and
+    // must still be accepted by an admin next time.
+    const status = membership.status === "waiting" ? "removed" : "left";
+    await endMembership(space, membership, status, options.transaction);
     await record(options.transaction, "member.left", {
       space,
       actor: user,
