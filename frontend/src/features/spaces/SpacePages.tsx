@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { getSpace, joinSpace, leaveSpace, type Space } from "../../api/spaces";
+import { Icon } from "../../components/Icon";
 import {
   ConfirmButton,
   ErrorText,
@@ -64,7 +65,10 @@ export function SpaceLayout() {
             {space.role &&
               ` · du er ${getRoleName(space.role, space.type).toLowerCase()}`}
           </span>
-          <span className="switch">Bytt</span>
+          <span className="switch">
+            Bytt
+            <Icon name="down" />
+          </span>
         </Link>
       </div>
       {space.allowed.includes("members.view") && (

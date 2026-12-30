@@ -7,6 +7,8 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
+import "@fontsource-variable/schibsted-grotesk";
+import { Icon } from "../components/Icon";
 import { LoadError, Loading, useTitle } from "../components/ui";
 import {
   ForgotPasswordPage,
@@ -50,9 +52,13 @@ function RequireLogin() {
           className={isInSpaces ? "active" : undefined}
           to="/app"
         >
+          <Icon name="groups" />
           Grupper og vald
         </Link>
-        <NavLink to="/app/meg">Meg</NavLink>
+        <NavLink to="/app/meg">
+          <Icon name="me" />
+          Meg
+        </NavLink>
       </nav>
       <div className="content">
         <Outlet />

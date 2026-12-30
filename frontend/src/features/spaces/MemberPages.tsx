@@ -44,6 +44,20 @@ function getName(member: Member) {
   return member.name || "Uten navn";
 }
 
+function Avatar({ member }: { member: Member }) {
+  const words = getName(member).trim().split(/\s+/);
+  const initials = [words[0], ...words.slice(1).slice(-1)]
+    .map((word) => [...word][0])
+    .join("")
+    .toUpperCase();
+  const isLeader = member.role === "owner" || member.role === "admin";
+  return (
+    <span aria-hidden="true" className={isLeader ? "avatar leader" : "avatar"}>
+      {initials}
+    </span>
+  );
+}
+
 function WaitingMember({
   member,
   onChange,
@@ -124,7 +138,8 @@ export function MembersPage() {
           {active.map((member) => {
             const content = (
               <>
-                <span>
+                <Avatar member={member} />
+                <span className="grow">
                   <strong>
                     {getName(member)}
                     {member.isMe && " (deg)"}
