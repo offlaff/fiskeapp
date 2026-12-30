@@ -247,7 +247,8 @@
   font-weight: 400;
 }
 
-.app input:not([type="radio"]),
+.app input:not([type="radio"], [type="checkbox"]),
+.app textarea,
 .app select {
   background: var(--card);
   border: 1.5px solid var(--field-line);
@@ -293,6 +294,73 @@
 
 .app .errorText {
   color: var(--danger);
+  font-weight: 500;
+}
+
+.app textarea {
+  line-height: 1.45;
+  padding: 0.625rem 0.75rem;
+  resize: vertical;
+}
+
+.app .checkRow {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+}
+
+.app .checkRow + .checkRow {
+  border-top: 1px solid var(--primary-2);
+}
+
+.app .checkRow input {
+  accent-color: var(--accent);
+  height: 1.25rem;
+  width: 1.25rem;
+}
+
+.app .addRow {
+  align-items: end;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.app .rules {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.app .season table {
+  border-collapse: collapse;
+  margin: 0.5rem 0 0;
+  width: 100%;
+}
+
+.app .season :is(th, td) {
+  border-top: 1px solid var(--primary-2);
+  font-weight: 400;
+  padding: 0.625rem 0 0.625rem 0.5rem;
+  text-align: right;
+}
+
+.app .season th:first-child {
+  overflow-wrap: anywhere;
+  padding-left: 0;
+  text-align: left;
+}
+
+.app .season thead th {
+  border-top: 0;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.app .season tfoot :is(th, td) {
+  border-top-color: var(--field-line);
   font-weight: 500;
 }
 
@@ -464,7 +532,8 @@
   }
 
   .app .spaceHeader {
-    min-width: 0;
+    flex: 0 1 auto;
+    min-width: 12rem;
   }
 
   .app .spaceHeader a {
@@ -472,7 +541,7 @@
   }
 
   .app .tabs {
-    flex: none;
+    min-width: 0;
     padding: 0.5rem 0;
   }
 

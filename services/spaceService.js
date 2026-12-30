@@ -7,6 +7,7 @@ const { getAppUrl } = require("./appUrl");
 const { can, canGiveRole, getAllowedActions, getRank } = require("./accessRules");
 const { endSharesOf } = require("./catchShares");
 const { AppError } = require("./errors");
+const { listSpecies } = require("./speciesService");
 const { createToken, hashToken } = require("./tokens");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -156,6 +157,8 @@ async function getSpace(user, slug) {
   const where = { spaceId: space.id };
   return {
     ...describeSpace(space, membership),
+    rules: role || space.type === "vald" ? space.rules : null,
+    species: await listSpecies(space),
     ...(can(space.type, role, "members.view") && {
       memberCount: await db.memberships.count({
         where: { ...where, status: "active" },

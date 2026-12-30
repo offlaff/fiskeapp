@@ -447,8 +447,7 @@ export function NewCatchPage() {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const species = useLoad("species", getSpecies);
-  const { data: space } = useLoad(fields.slug, async (signal) =>
+  const { data: space, ...loading } = useLoad(fields.slug, async (signal) =>
     fields.slug ? getSpace(fields.slug, signal) : undefined,
   );
 
@@ -529,13 +528,13 @@ export function NewCatchPage() {
           onChange={(photo) => change({ photo })}
           photo={fields.photo}
         />
-        {species.error !== undefined && (
-          <LoadError error={species.error} onRetry={species.reload} />
+        {loading.error !== undefined && (
+          <LoadError error={loading.error} onRetry={loading.reload} />
         )}
         <FishFields
           fields={fields}
           onChange={change}
-          species={species.data ?? []}
+          species={space?.species ?? []}
         />
         <h2>Hvor den ble tatt</h2>
         <PositionField fields={fields} onChange={change} space={space} />
@@ -672,11 +671,21 @@ export function EditCatchPage() {
   useTitle("Endre fangst");
   const { data, error, reload } = useLoad(`edit ${id}`, async (signal) => {
     const item = await getCatch(id, signal);
-    const [species, space] = await Promise.all([
-      getSpecies(signal),
-      item.space ? getSpace(item.space.slug, signal) : undefined,
-    ]);
-    return { item, species, space };
+    const space = item.space
+      ? await getSpace(item.space.slug, signal)
+      : undefined;
+    const species = space?.species ?? (await getSpecies(signal));
+    // It keeps its species, also when that can no longer be chosen here.
+    const { speciesId, speciesName: name } = item;
+    const isListed = species.some((row) => row.id === speciesId);
+    return {
+      item,
+      species:
+        isListed || !speciesId || !name
+          ? species
+          : [...species, { id: speciesId, name }],
+      space,
+    };
   });
   return (
     <main className="stack">

@@ -677,3 +677,196 @@ test("changes others make to a catch are recorded, without its position", async 
   );
   assert.doesNotMatch(JSON.stringify(log), POSITION_TEXT);
 });
+
+for (const type of ["group", "vald"]) {
+  test(`${type}: the season overview counts only approved catches`, async () => {
+    const space = await createSpace(type, { publicCatches: false });
+    const { slug, fisher, member, moderator, outsider } = space;
+    const add = async (values) => {
+      const item = await submit(slug, fisher, values);
+      if (type === "vald") await review(moderator, item, "approved");
+      return item;
+    };
+    await add({ weight: "4", released: "true", location: "hidden" });
+    await add({ weight: "6", released: "false" });
+    await add({ weight: "", released: "true" });
+    await add({ weight: "2,5", speciesId: "3" });
+    await add({ weight: "9", date: "2025-06-20" });
+    if (type === "vald") {
+      await submit(slug, fisher, { weight: "50" });
+      const rejected = await submit(slug, fisher, { weight: "60" });
+      await review(moderator, rejected, "rejected");
+    }
+
+    const path = `/spaces/${slug}/seasons`;
+    const expected = [
+      [2026, "Laks", 3, 2, 10, 2],
+      [2026, "Sjøørret", 1, 1, 2.5, 0],
+      [2025, "Laks", 1, 1, 9, 0],
+    ];
+    // The person whose catches wait sees the same totals as everyone else.
+    for (const as of [member, fisher, moderator]) {
+      const answer = await call("GET", path, { as });
+      assert.deepEqual(
+        answer.body.map((row) => [
+          row.year,
+          row.speciesName,
+          row.count,
+          row.weighed,
+          row.weight,
+          row.released,
+        ]),
+        expected,
+      );
+      assert.doesNotMatch(answer.text, POSITION_TEXT);
+      assert.doesNotMatch(answer.text, /Fisker/);
+    }
+    await expect(type === "vald" ? 403 : 404, "GET", path, { as: outsider });
+    await expect(401, "GET", path);
+  });
+}
+
+test("the catch list can be downloaded by an admin, and is logged", async () => {
+  const { space, slug, fisher, member, moderator, owner, outsider } =
+    await createSpace("vald");
+  const shown = await submit(slug, fisher, {
+    name: '=HYPERLINK("x";"y")',
+    baitInfo: "Rød; liten",
+    released: "true",
+  });
+  const hidden = await submit(slug, fisher, {
+    date: "2025-07-01",
+    location: "hidden",
+    latitude: "59.4777",
+    longitude: "6.2666",
+  });
+  await review(moderator, shown, "approved");
+  await review(moderator, hidden, "approved");
+  await submit(slug, fisher, { name: "Venter" });
+
+  const path = `/spaces/${slug}/export`;
+  const read = async (body) => {
+    const response = await call("POST", path, { as: owner, body });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /^text\/csv; charset=utf-8/);
+    return response.text.replace("\uFEFF", "").trimEnd().split("\r\n");
+  };
+  assert.deepEqual(await read({}), [
+    "Dato;Fisker;Art;Vekt (kg);Lengde (cm);Agn;Mer om agnet;Sluppet ut;Sted;Breddegrad;Lengdegrad",
+    "2025-07-01;Test Fisker;Laks;6,2;84;Flue;;;Skjult;;",
+    `2026-07-14;"'=HYPERLINK(""x"";""y"")";Laks;6,2;84;Flue;"Rød; liten";Ja;Vist;59,4812;6,2534`,
+  ]);
+  const complete = await read({ year: 2025, withHidden: true });
+  assert.equal(complete.length, 2);
+  assert.match(complete[1], /Skjult;59,4777;6,2666$/);
+
+  for (const as of [member, moderator, outsider]) {
+    await expect(403, "POST", path, { as, body: {} });
+  }
+  await expect(401, "POST", path, { body: {} });
+  const log = await db.auditLog.findAll({
+    where: { spaceId: space.id, action: "catches.exported" },
+    order: [["id", "ASC"]],
+  });
+  assert.deepEqual(
+    log.map((row) => [row.actorId, row.details]),
+    [
+      [owner.id, { count: 2, year: null, withHidden: false }],
+      [owner.id, { count: 1, year: 2025, withHidden: true }],
+    ],
+  );
+
+  const group = await createSpace("group");
+  await expect(403, "POST", `/spaces/${group.slug}/export`, {
+    as: group.owner,
+    body: {},
+  });
+});
+
+test("an admin changes the vald's settings, but never its address", async () => {
+  const { slug, fisher, member, moderator, owner, outsider } =
+    await createSpace("vald");
+  const old = await submit(slug, fisher, { speciesId: "2" });
+  const path = `/spaces/${slug}/settings`;
+  const area = { southwest: [59.1, 6.1], northeast: [59.2, 6.3] };
+  const changed = await expect(200, "PATCH", path, {
+    as: owner,
+    body: {
+      name: " Nytt navn ",
+      slug: "ny-adresse",
+      publicCatches: false,
+      area,
+      rules: "Kvote: 1 laks\nFiske 06–24",
+      species: ["laks", "Pukkellaks", "Pukkellaks"],
+    },
+  });
+  assert.equal(changed.slug, slug);
+  assert.equal(changed.publicCatches, true);
+  assert.equal(changed.name, "Nytt navn");
+  assert.deepEqual(changed.species.map((row) => row.name), ["Laks", "Pukkellaks"]);
+
+  // Anyone may read a vald's rules before joining.
+  const seen = await expect(200, "GET", `/spaces/${slug}`);
+  assert.equal(seen.rules, "Kvote: 1 laks\nFiske 06–24");
+  assert.deepEqual(seen.area, area);
+
+  // The new species is only for this vald, and the others cannot be used here.
+  const pukkellaks = changed.species[1].id;
+  await submit(slug, fisher, { speciesId: String(pukkellaks) });
+  await expect(400, "POST", `/spaces/${slug}/catches`, {
+    as: fisher,
+    form: { ...CATCH, speciesId: "2", submissionId: newId() },
+  });
+  await edit(fisher, old, { speciesId: "2", weight: "3" });
+  const other = await createSpace("group");
+  const { species } = await expect(200, "GET", `/spaces/${other.slug}`, {
+    as: other.member,
+  });
+  assert.equal(species.length, 3);
+  await expect(400, "POST", `/spaces/${other.slug}/catches`, {
+    as: other.member,
+    form: { ...CATCH, speciesId: String(pukkellaks), submissionId: newId() },
+  });
+
+  // What is not sent stays as it is.
+  const partly = await expect(200, "PATCH", path, {
+    as: owner,
+    body: { area: null, rules: "" },
+  });
+  assert.deepEqual(
+    [partly.name, partly.area, partly.rules, partly.species.length],
+    ["Nytt navn", null, null, 2],
+  );
+
+  for (const body of [
+    { name: "x" },
+    { rules: 5 },
+    { rules: "x".repeat(5001) },
+    { area: {} },
+    { area: { southwest: [59.2, 6.3], northeast: [59.1, 6.1] } },
+    { area: { southwest: [1, 1], northeast: [59, 60] } },
+    { area: { southwest: ["59", 6], northeast: [59.1, 6.1] } },
+    { species: [] },
+    { species: "Laks" },
+    { species: ["<b>"] },
+  ]) {
+    await expect(400, "PATCH", path, { as: owner, body });
+  }
+  for (const as of [member, moderator, outsider]) {
+    await expect(403, "PATCH", path, { as, body: { name: "Kapret" } });
+  }
+  await expect(401, "PATCH", path, { body: { name: "Kapret" } });
+  await expect(403, "PATCH", `/spaces/${other.slug}/settings`, {
+    as: other.owner,
+    body: { name: "Kapret" },
+  });
+  assert.equal((await expect(200, "GET", `/spaces/${slug}`)).name, "Nytt navn");
+});
+
+test("a space after an old name is not shown", async () => {
+  const { slug, fisher, member } = await createSpace("group");
+  const item = await submit(slug, fisher);
+  await db.pins.update({ name: "Test Fisker " }, { where: { id: item.id } });
+  const list = await expect(200, "GET", `/spaces/${slug}/catches`, { as: member });
+  assert.equal(list.catches[0].name, "Test Fisker");
+});

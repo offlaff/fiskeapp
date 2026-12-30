@@ -25,6 +25,8 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
 - A choice between showing the exact position and hiding it
 - Photos without location data, shown only to those who may see the catch
 - Unsent catches kept on the phone until there is coverage
+- A season overview with number of fish, weight and releases by year and species
+- Tools for the vald's admins: download the catch list for Excel, and change the name, map area, species and fishing rules
 - Member, moderator, admin and owner roles, separate in each group and vald
 - Admin moderation of unpublished catches
 - Edit and delete catches
@@ -118,7 +120,7 @@ npm run vald:setup -- --slug kvaestad --name Kvæstad --river Suldalslågen
 npm run vald:setup -- --slug kvaestad --owner you@example.com
 ```
 
-Add fish species to your database:
+Add the fish species every group and vald can use. A vald can choose among them and add its own under "Innstillinger":
 
 ```sql
 INSERT INTO species (name, createdAt, updatedAt)
@@ -156,6 +158,10 @@ npm run dev --prefix frontend
 `npm run build --prefix frontend` builds it, and the server then shows it at http://localhost:3000/app. Set `APP_URL` to the address you use. It is the start of the links in e-mails.
 
 An admin at a vald prints its sign under "QR-kode". The code leads to `/v/<slug>`, which opens the vald's page.
+
+Admins at a vald download the catch list under "Sesonger", and change the vald's name, map area, species and rules under "Innstillinger". The address (slug) cannot be changed there, because it is printed on signs. Downloads and changes are written to `audit_log`. The file leaves out hidden positions unless the admin asks for them.
+
+The old pages under `/s/` still take their map area from the environment variables above, and offer their own three species.
 
 No e-mail service is connected. Outside production, e-mails are printed in the server's terminal.
 

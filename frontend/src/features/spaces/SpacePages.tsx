@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   Link,
   Navigate,
@@ -50,6 +50,20 @@ export function SpaceLayout() {
     if (openSlug) saveLastSpace(userId, openSlug);
   }, [openSlug, userId]);
 
+  // The menu is wider than a phone. Keeps the open page's name in view.
+  const tabs = useRef<HTMLElement>(null);
+  const isLoaded = Boolean(space);
+  useEffect(() => {
+    const active = tabs.current?.querySelector<HTMLElement>(".active");
+    if (tabs.current && active) {
+      const { offsetWidth } = tabs.current;
+      tabs.current.scrollLeft =
+        active.offsetLeft -
+        tabs.current.offsetLeft -
+        (offsetWidth - active.offsetWidth) / 2;
+    }
+  }, [isLoaded, pathname]);
+
   if (error) {
     const isMissing = error instanceof ApiError && error.status === 404;
     return (
@@ -93,10 +107,11 @@ export function SpaceLayout() {
           </Link>
         </div>
         {space.role && (
-          <nav aria-label={space.name} className="tabs">
+          <nav aria-label={space.name} className="tabs" ref={tabs}>
             <NavLink end to={base}>
               Fangster
             </NavLink>
+            <NavLink to={`${base}/sesonger`}>Sesonger</NavLink>
             {space.needsApproval && space.allowed.includes("catches.approve") && (
               <NavLink to={`${base}/godkjenn`}>
                 Godkjenn{space.waitingCount ? ` (${space.waitingCount})` : ""}
@@ -112,6 +127,9 @@ export function SpaceLayout() {
               : space.allowed.includes("invitations.manage") && (
                   <NavLink to={`${base}/inviter`}>Inviter</NavLink>
                 )}
+            {space.allowed.includes("settings.manage") && (
+              <NavLink to={`${base}/innstillinger`}>Innstillinger</NavLink>
+            )}
             <NavLink to={`${base}/om`}>Om</NavLink>
           </nav>
         )}
@@ -158,6 +176,15 @@ export function SpaceHomePage({ catches }: { catches: ReactNode }) {
   );
 }
 
+export function Rules({ space }: { space: SpaceDetails }) {
+  return space.rules ? (
+    <section className="panel stack">
+      <h2>Fiskeregler</h2>
+      <p className="rules">{space.rules}</p>
+    </section>
+  ) : null;
+}
+
 export function AboutPage() {
   const context = useSpace();
   const { space } = context;
@@ -167,6 +194,7 @@ export function AboutPage() {
   return (
     <main className="stack">
       <h1>Om {space.name}</h1>
+      <Rules space={space} />
       <ul className="panel list">
         <li className="padded">
           {space.publicCatches

@@ -26,13 +26,17 @@ export function CatchItem({
       className={`panel catchItem${isSelected ? " isSelected" : ""}`}
       to={`/app/fangst/${item.id}`}
     >
-      {item.photo && (
+      {item.photo ? (
         <img
           alt=""
           decoding="async"
           loading="lazy"
           src={getSmallPhoto(item.photo)}
         />
+      ) : (
+        <span className="noPhoto">
+          <Icon name="fish" />
+        </span>
       )}
       <span className="catchText">
         <span className="grow">

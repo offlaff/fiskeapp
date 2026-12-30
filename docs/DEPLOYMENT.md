@@ -24,7 +24,7 @@ A failing test stops both sites from being updated. A failing migration or healt
 
 ## Database changes
 
-Add a file to `migrations/` with the next number, such as `0009-reports.js`:
+Add a file to `migrations/` with the next number, such as `0010-reports.js`:
 
 ```js
 module.exports = {
@@ -58,7 +58,7 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
 
 1. Turn off automatic deployment for `fiskeapp` in the Fly dashboard, before anything is merged to `main`.
 2. Take a backup and test the restore.
-3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0008` as waiting, and no error.
+3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0009` as waiting, and no error.
 4. Run `npm run db:migrate` on the restored copy, and compare the number of valds, members and catches it reports with the site. Keep the `SOUTHWEST_*` and `NORTHEAST_*` settings in place, because `0008` copies the map area from them.
 5. Set the address used in e-mail links: `fly secrets set --app fiskeapp --stage APP_URL=https://dertokan.no`.
    It is also the address in the QR codes on the signs at the valds. **Decide it before any sign is printed.** After that, keep the domain, the `/v/` addresses and each vald's slug working for as long as the signs are up. If the domain changes, let the old one redirect to the new one.
