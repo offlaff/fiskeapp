@@ -73,7 +73,7 @@ The restore command never overwrites a database. Recover to a new one and switch
 1. Create a new, empty database on the production server.
 2. Run `npm run db:restore -- <backup folder> <new database>`.
 3. Point the site at it: `fly secrets set DB=<new database> --app fiskeapp`. The app restarts.
-4. Run `npm run test:smoke -- https://fiskeapp.fly.dev`, and check a few catches by hand.
+4. Run `npm run test:smoke -- https://dertokan.no`, and check a few catches by hand.
 5. Keep the old database until you are sure nothing is missing. Everything saved after the backup exists only there.
 
 If photos are gone from Cloudinary, upload the files in `photos/` again and update `pins.image`. `backup.json` shows which file belongs to which address. There is no command for this yet.
