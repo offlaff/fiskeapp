@@ -1,53 +1,104 @@
-var express = require("express");
+// Catches on the old /s/:site pages. Who sees what comes from catch_shares, as
+// in the new app.
 const db = require("../db");
 const { QueryTypes } = require("sequelize");
+const { updateShare } = require("./catchShares");
 
-//add vald i queries
+// Everything the old pages get to know about a catch.
+const COLUMNS = `SELECT pins.id, pins.name, pins.length, pins.weight, pins.bait,
+  pins.baitInfo, pins.date, pins.speciesId, species.name AS speciesName,
+  catch_shares.status = 'approved' AS published,
+  IF(:showsHidden OR catch_shares.location = 'exact', pins.latitude, NULL)
+    AS latitude,
+  IF(:showsHidden OR catch_shares.location = 'exact', pins.longitude, NULL)
+    AS longitude,
+  IF(catch_photos.id IS NULL, pins.image,
+    CONCAT('/api/v1/catches/', pins.id, '/photo?v=', catch_photos.id)) AS image`;
+
+const TABLES = `FROM pins
+  JOIN catch_shares ON catch_shares.pinId = pins.id
+  JOIN spaces ON spaces.id = catch_shares.spaceId AND spaces.valdId = :valdId
+    AND spaces.status = 'active'
+  LEFT JOIN species ON species.id = pins.speciesId
+  LEFT JOIN catch_photos ON catch_photos.pinId = pins.id`;
+
+const IS_PUBLIC = "catch_shares.status = 'approved' AND spaces.publicCatches";
 
 class PinService {
-  constructor() {}
+  async #find(valdId, where, { showsHidden = false, ...replacements } = {}) {
+    const rows = await db.sequelize.query(
+      `${COLUMNS} ${TABLES} WHERE ${where}`,
+      {
+        replacements: { valdId, showsHidden, ...replacements },
+        type: QueryTypes.SELECT,
+      },
+    );
+    return rows.map((row) => ({ ...row, published: Boolean(row.published) }));
+  }
 
-  async searchName(search, years, valdId) {
-    if (!years || years.length === 0) {
-      return await db.sequelize.query(
-        `SELECT pins.id, pins.baitInfo, pins.image, pins.name, pins.latitude, pins.longitude,
-      pins.length, pins.weight, pins.bait, pins.date, pins.speciesId,
-      species.name AS speciesName
-      FROM pins
-      LEFT JOIN species ON pins.speciesId = species.id
-      WHERE pins.name LIKE :search
-      AND pins.published = true
-      AND pins.valdId = :valdId;`,
+  // What anyone may see.
+  async getPublished(valdId) {
+    const rows = await this.#find(valdId, IS_PUBLIC);
+    // The React version of the old map page compares published with 1.
+    return rows.map((row) => ({ ...row, published: 1 }));
+  }
+
+  async getPublishedPin(id, valdId) {
+    const [pin] = await this.#find(valdId, `${IS_PUBLIC} AND pins.id = :id`, {
+      id: Number(id) || 0,
+    });
+    return pin;
+  }
+
+  searchName(search, years, valdId) {
+    const hasYears = Array.isArray(years) && years.length > 0;
+    return this.#find(
+      valdId,
+      `${IS_PUBLIC} AND pins.name LIKE :search
+      ${hasYears ? "AND YEAR(pins.date) IN (:years)" : ""}`,
+      { search: `%${search}%`, ...(hasYears && { years: years.map(Number) }) },
+    );
+  }
+
+  // For those who approve, and for the person who registered the catch.
+  getWaiting(valdId) {
+    return this.#find(valdId, "catch_shares.status = 'waiting'", {
+      showsHidden: true,
+    });
+  }
+
+  async getPinForEdit(id, valdId) {
+    const [pin] = await this.#find(valdId, "pins.id = :id", {
+      id: Number(id) || 0,
+      showsHidden: true,
+    });
+    return pin;
+  }
+
+  getUserFish(userId, valdId) {
+    return this.#find(
+      valdId,
+      `catch_shares.status <> 'approved' AND pins.userId = :userId
+      ORDER BY pins.createdAt DESC`,
+      { userId, showsHidden: true },
+    );
+  }
+
+  // The catch itself, for changing it.
+  findPin(id, valdId, options) {
+    return db.pins.findOne({
+      where: { id: Number(id) || 0 },
+      include: [
         {
-          replacements: {
-            search: `%${search}%`,
-            valdId,
-          },
-          type: QueryTypes.SELECT,
+          model: db.catchShares,
+          as: "share",
+          required: true,
+          include: { model: db.spaces, where: { valdId, status: "active" } },
         },
-      );
-    } else {
-      return await db.sequelize.query(
-        `SELECT pins.id, pins.baitInfo, pins.image, pins.name,
-      pins.latitude, pins.longitude, pins.length, pins.weight,
-      pins.bait, pins.date, pins.speciesId,
-      species.name AS speciesName
-      FROM pins
-      LEFT JOIN species ON pins.speciesId = species.id
-      WHERE pins.name LIKE :search
-      AND SUBSTRING(pins.date, 1, 4) IN (:year)
-      AND pins.published = true
-      AND pins.valdId = :valdId;`,
-        {
-          replacements: {
-            search: `%${search}%`,
-            year: years.map((year) => year.toString()),
-            valdId,
-          },
-          type: QueryTypes.SELECT,
-        },
-      );
-    }
+        { model: db.catchPhotos, as: "photo" },
+      ],
+      ...options,
+    });
   }
 
   // Years that have published catches, plus the current year. The current and
@@ -60,11 +111,8 @@ class PinService {
       }).format(now),
     );
     const rows = await db.sequelize.query(
-      `SELECT DISTINCT YEAR(pins.date) AS year
-      FROM pins
-      WHERE pins.published = true
-      AND pins.date IS NOT NULL
-      AND pins.valdId = :valdId;`,
+      `SELECT DISTINCT YEAR(pins.date) AS year ${TABLES}
+      WHERE ${IS_PUBLIC} AND pins.date IS NOT NULL`,
       { replacements: { valdId }, type: QueryTypes.SELECT },
     );
     const years = [
@@ -113,38 +161,47 @@ class PinService {
       errors: errorArray,
     };
   }
-  async updatePin(pin) {
-    const pinFromDb = await db.pins.findByPk(pin.id);
-    pinFromDb.name = pin.name || pinFromDb.name;
-    pinFromDb.weight = pin.weight || pinFromDb.weight;
-    pinFromDb.length = pin.length || pinFromDb.length;
-    pinFromDb.bait = pin.bait || pinFromDb.bait;
-    pinFromDb.date = pin.date || pinFromDb.date;
-    pinFromDb.published = pin.published ?? pinFromDb.published;
-    pinFromDb.latitude = pin.latitude || pinFromDb.latitude;
-    pinFromDb.image = pin.image || pinFromDb.image;
-    pinFromDb.speciesId = pin.speciesId || pinFromDb.speciesId;
-    pinFromDb.baitInfo = pin.baitInfo ?? pinFromDb.baitInfo;
 
-    pinFromDb.longitude = pin.longitude || pinFromDb.longitude;
-    await pinFromDb.save();
-    return pinFromDb;
-  }
-
-  async getUserFish(userId, valdId) {
-    return await db.pins.findAll({
-      where: { userId: userId, published: 0, valdId },
-      order: [["createdAt", "DESC"]],
+  // Fields that are missing keep their value. Returns the photo that was
+  // replaced, for the caller to remove.
+  async updatePin(id, valdId, { published, storageId, ...changes }) {
+    return db.sequelize.transaction(async (transaction) => {
+      await db.spaces.findOne({
+        where: { valdId },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      const pin = await this.findPin(id, valdId, { transaction });
+      if (!pin) {
+        return undefined;
+      }
+      const values = Object.fromEntries(
+        Object.entries(changes).filter(
+          ([key, value]) => value || (key === "baitInfo" && value === ""),
+        ),
+      );
+      const oldPhoto = storageId ? pin.photo : null;
+      await pin.update(
+        { ...values, ...(storageId && { image: null }) },
+        { transaction },
+      );
+      await updateShare(
+        pin,
+        pin.share,
+        pin.share.space,
+        {
+          revision: pin.share.revision + 1,
+          status: published ? "approved" : "waiting",
+          reviewNote: null,
+        },
+        transaction,
+      );
+      await oldPhoto?.destroy({ transaction });
+      if (storageId) {
+        await db.catchPhotos.create({ pinId: pin.id, storageId }, { transaction });
+      }
+      return oldPhoto?.storageId;
     });
-  }
-  async deletePin(id) {
-    if (!id) {
-      return { error: "id is required" };
-    }
-    const pin = await db.pins.findByPk(id);
-    if (!pin) return { error: "Not found" };
-    await pin.destroy();
-    return { message: "Destroyed" };
   }
 }
 

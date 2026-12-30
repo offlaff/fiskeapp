@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const { Op } = require("sequelize");
 const db = require("../db");
 const { can, canGiveRole, getAllowedActions, getRank } = require("./accessRules");
+const { endSharesOf } = require("./catchShares");
 const { AppError } = require("./errors");
 const { createToken, hashToken } = require("./tokens");
 
@@ -92,6 +93,9 @@ function describeSpace(space, membership) {
     joinPolicy: space.joinPolicy,
     role,
     isWaiting: membership?.status === "waiting",
+    needsApproval: space.needsApproval,
+    publicCatches: space.type === "vald" && space.publicCatches,
+    area: role || space.type === "vald" ? (space.area ?? null) : null,
     allowed: getAllowedActions(space.type, role),
   };
 }
@@ -147,8 +151,21 @@ function changeSpace(callback) {
 }
 
 async function getSpace(user, slug) {
-  const { space, membership } = await findSpace(user, slug);
-  return describeSpace(space, membership);
+  const { space, membership, role } = await findSpace(user, slug);
+  const where = { spaceId: space.id };
+  return {
+    ...describeSpace(space, membership),
+    ...(can(space.type, role, "members.view") && {
+      memberCount: await db.memberships.count({
+        where: { ...where, status: "active" },
+      }),
+    }),
+    ...(can(space.type, role, "catches.approve") && {
+      waitingCount: await db.catchShares.count({
+        where: { ...where, status: "waiting" },
+      }),
+    }),
+  };
 }
 
 function getSlug(name) {
@@ -205,14 +222,23 @@ async function createGroup(user, name) {
 }
 
 // Used by scripts and test data, not by the website.
-async function createVald({ name, river, slug }) {
+async function createVald({ name, river, slug, area = null }) {
   return db.sequelize.transaction(async (transaction) => {
     const vald = await db.vald.create(
       { name, river, site: slug },
       { transaction },
     );
     return db.spaces.create(
-      { type: "vald", name, slug, joinPolicy: "open", valdId: vald.id },
+      {
+        type: "vald",
+        name,
+        slug,
+        joinPolicy: "open",
+        needsApproval: true,
+        publicCatches: true,
+        area,
+        valdId: vald.id,
+      },
       { transaction },
     );
   });
@@ -290,6 +316,7 @@ async function endMembership(space, membership, status, transaction) {
   await requireOtherOwner(space, membership, transaction);
   await membership.update({ status, role: "member" }, { transaction });
   await updateLegacyColumns(space, membership, transaction);
+  await endSharesOf(membership.userId, space, transaction);
 }
 
 function leaveSpace(user, slug) {
@@ -561,9 +588,11 @@ module.exports = {
   addMember,
   addMissingMembership,
   changeRole,
+  changeSpace,
   createGroup,
   createInvitation,
   createVald,
+  findSpace,
   getInvitation,
   getRoleInVald,
   getSpace,
@@ -572,7 +601,9 @@ module.exports = {
   listInvitations,
   listMembers,
   listSpaces,
+  record,
   removeMember,
+  requireAccess,
   revokeInvitation,
   updateLegacyColumns,
 };

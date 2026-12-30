@@ -131,7 +131,9 @@ test("register, verify the e-mail and log in on another device", async () => {
   };
   const registered = await api("POST", "/auth/register", { body });
   assert.equal(registered.status, 201);
+  const { id } = await db.users.findOne({ where: { email: body.email } });
   assert.deepEqual(registered.body, {
+    id,
     name: "Ny Person",
     email: body.email,
     emailVerified: false,

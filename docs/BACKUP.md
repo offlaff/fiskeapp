@@ -33,8 +33,10 @@ This only reads from the database. It saves a new folder in `fiskeapp-backups`, 
 | File | Contents |
 |---|---|
 | `database.sql.gz` | Every table |
-| `photos/` | Every catch photo that is on Cloudinary |
+| `photos/` | Every catch photo that is on Cloudinary, also the protected ones |
 | `backup.json` | Time, number of rows, checksum, and which photo belongs to which address |
+
+Photos added in the new app can only be fetched with the site's own Cloudinary key, so set `CLOUDINARY_URL` in `.env` to the production value first.
 
 The command lists photos it could not save and ends with an error, but the database is still saved. To try again for only the missing photos, run `npm run db:photos -- ../fiskeapp-backups/<folder>`. Older photos with a path such as `/images/…` are in `public/images` in the project. A folder without `backup.json` is unfinished, so delete it.
 

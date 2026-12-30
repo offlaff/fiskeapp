@@ -1,13 +1,21 @@
+import { useEffect, type ReactNode } from "react";
 import {
   Link,
   NavLink,
   Outlet,
+  useLocation,
   useNavigate,
   useOutletContext,
   useParams,
 } from "react-router-dom";
 import { ApiError } from "../../api/client";
-import { getSpace, joinSpace, leaveSpace, type Space } from "../../api/spaces";
+import {
+  getSpace,
+  joinSpace,
+  leaveSpace,
+  type SpaceDetails,
+} from "../../api/spaces";
+import { Icon } from "../../components/Icon";
 import {
   ConfirmButton,
   ErrorText,
@@ -17,10 +25,11 @@ import {
   useLoad,
   useTitle,
 } from "../../components/ui";
-import { useSession } from "../account/session";
+import { useSession, useUser } from "../account/session";
+import { saveLastSpace } from "./lastSpace";
 import { getRoleName, getTypeName } from "./text";
 
-type SpaceContext = { space: Space; reload: () => void };
+type SpaceContext = { space: SpaceDetails; reload: () => void };
 
 export const useSpace = () => useOutletContext<SpaceContext>();
 
@@ -29,6 +38,19 @@ export function SpaceLayout() {
   const { data: space, error, reload } = useLoad(slug, (signal) =>
     getSpace(slug, signal),
   );
+
+  // Catches may have been approved since the number was fetched.
+  const { pathname } = useLocation();
+  const isApproving = pathname.endsWith("/godkjenn");
+  useEffect(() => {
+    if (isApproving && space) reload();
+  }, [isApproving]);
+
+  const { id: userId } = useUser();
+  const openSlug = space?.role ? space.slug : null;
+  useEffect(() => {
+    if (openSlug) saveLastSpace(userId, openSlug);
+  }, [openSlug, userId]);
 
   if (error) {
     const isMissing = error instanceof ApiError && error.status === 404;
@@ -56,26 +78,39 @@ export function SpaceLayout() {
   const canInvite = space.allowed.includes("invitations.manage");
   return (
     <>
-      <div className="spaceHeader">
-        <Link aria-label={`${space.name}. Bytt gruppe eller vald`} to="/app">
-          <strong>{space.name}</strong>
-          <span>
-            {getTypeName(space.type)}
-            {space.role &&
-              ` · du er ${getRoleName(space.role, space.type).toLowerCase()}`}
-          </span>
-          <span className="switch">Bytt</span>
-        </Link>
+      <div className="spaceBar">
+        <div className="spaceHeader">
+          <Link aria-label={`${space.name}. Bytt gruppe eller vald`} to="/app">
+            <strong>{space.name}</strong>
+            <span>
+              {getTypeName(space.type)}
+              {space.role &&
+                ` · du er ${getRoleName(space.role, space.type).toLowerCase()}`}
+            </span>
+            <span className="switch">
+              Bytt
+              <Icon name="down" />
+            </span>
+          </Link>
+        </div>
+        {space.role && (
+          <nav aria-label={space.name} className="tabs">
+            <NavLink end to={base}>
+              Fangster
+            </NavLink>
+            {space.needsApproval && space.allowed.includes("catches.approve") && (
+              <NavLink to={`${base}/godkjenn`}>
+                Godkjenn{space.waitingCount ? ` (${space.waitingCount})` : ""}
+              </NavLink>
+            )}
+            {space.allowed.includes("members.view") && (
+              <NavLink to={`${base}/medlemmer`}>Medlemmer</NavLink>
+            )}
+            {canInvite && <NavLink to={`${base}/inviter`}>Inviter</NavLink>}
+            <NavLink to={`${base}/om`}>Om</NavLink>
+          </nav>
+        )}
       </div>
-      {space.allowed.includes("members.view") && (
-        <nav aria-label={space.name} className="tabs">
-          <NavLink end to={base}>
-            Oversikt
-          </NavLink>
-          <NavLink to={`${base}/medlemmer`}>Medlemmer</NavLink>
-          {canInvite && <NavLink to={`${base}/inviter`}>Inviter</NavLink>}
-        </nav>
-      )}
       <Outlet context={{ space, reload } satisfies SpaceContext} />
     </>
   );
@@ -109,22 +144,26 @@ function JoinVald({ space, reload }: SpaceContext) {
           Bli med
         </button>
       )}
-      <a href={`/s/${space.slug}`}>Se kartet</a>
+      {space.publicCatches && <a href={`/s/${space.slug}`}>Se kartet</a>}
     </main>
   );
 }
 
-export function SpaceHomePage() {
-  const { space, reload } = useSpace();
-  useTitle(space.name);
+function useLeave({ space }: SpaceContext) {
   const { refresh } = useSession();
   const navigate = useNavigate();
-
-  async function leave() {
+  return async () => {
     await leaveSpace(space.slug);
     await refresh();
     void navigate("/app", { replace: true });
-  }
+  };
+}
+
+export function SpaceHomePage({ catches }: { catches: ReactNode }) {
+  const context = useSpace();
+  const { space, reload } = context;
+  useTitle(space.name);
+  const leave = useLeave(context);
 
   if (space.isWaiting) {
     return (
@@ -140,46 +179,52 @@ export function SpaceHomePage() {
       </main>
     );
   }
-  if (!space.role) return <JoinVald reload={reload} space={space} />;
+  return space.role ? catches : <JoinVald reload={reload} space={space} />;
+}
 
-  const oldPages = `/s/${space.slug}`;
+export function AboutPage() {
+  const context = useSpace();
+  const { space } = context;
+  useTitle(`Om ${space.name}`);
+  const leave = useLeave(context);
+  const isVald = space.type === "vald";
   return (
     <main className="stack">
-      <h1>Oversikt</h1>
-      {space.type === "vald" ? (
-        // These pages are not part of the new app yet, so they are plain links.
-        <ul className="panel list">
-          <li>
-            <a className="listRow" href={oldPages}>
-              Kart og fangster
-            </a>
-          </li>
-          <li>
-            <a className="listRow" href={`${oldPages}/submitFish`}>
-              Registrer fangst
-            </a>
-          </li>
-          {space.allowed.includes("catches.approve") && (
-            <li>
-              <a className="listRow" href={`${oldPages}/addFish`}>
-                Godkjenn fangster
-              </a>
-            </li>
-          )}
-        </ul>
-      ) : (
-        <p className="panel">Kart og fangster for grupper er ikke klart ennå.</p>
+      <h1>Om {space.name}</h1>
+      <ul className="panel list">
+        <li className="padded">
+          {space.publicCatches
+            ? "Godkjente fangster er åpne for alle, også uten konto."
+            : "Bare medlemmer ser fangstene."}
+        </li>
+        <li className="padded">
+          {space.needsApproval
+            ? "Nye og endrede fangster må godkjennes før andre ser dem."
+            : "Nye fangster vises for medlemmene med en gang."}
+        </li>
+        <li className="padded">
+          {isVald
+            ? "Et skjult sted ses av den som registrerte fangsten og de som godkjenner."
+            : "Et skjult sted ses bare av den som registrerte fangsten."}
+        </li>
+      </ul>
+      {isVald && <a href={`/s/${space.slug}`}>Åpne den gamle siden</a>}
+      {space.role && (
+        <ConfirmButton
+          confirmLabel="Ja, forlat"
+          label={`Forlat ${space.name}`}
+          onConfirm={leave}
+          question={`Du mister tilgangen med en gang${
+            space.joinPolicy === "invite"
+              ? ", og trenger en ny invitasjon for å komme tilbake"
+              : ""
+          }. ${
+            isVald
+              ? "Godkjente fangster blir stående i valdet."
+              : "Fangstene dine forsvinner fra gruppa."
+          } Du har dem fortsatt under Mine fangster.`}
+        />
       )}
-      <ConfirmButton
-        confirmLabel="Ja, forlat"
-        label={`Forlat ${space.name}`}
-        onConfirm={leave}
-        question={
-          space.joinPolicy === "invite"
-            ? "Du mister tilgangen med en gang, og trenger en ny invitasjon for å komme tilbake."
-            : "Du mister tilgangen med en gang."
-        }
-      />
     </main>
   );
 }

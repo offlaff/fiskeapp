@@ -75,4 +75,45 @@ async function startApp() {
   };
 }
 
-module.exports = { PASSWORD, connect, emptyDatabase, readSchema, startApp };
+// Stands in for the photo service, so no test contacts the real one.
+function usePhotoStore() {
+  const store = {
+    photos: new Map(),
+    isDown: false,
+    async save(storageId, buffer) {
+      if (store.isDown) throw new Error("down");
+      store.photos.set(storageId, buffer);
+    },
+    async read(storageId) {
+      return store.photos.get(storageId);
+    },
+    async remove(storageId) {
+      store.photos.delete(storageId);
+    },
+  };
+  require("../services/photoService").setPhotoStore(store);
+  return store;
+}
+
+// A photo that says where it was taken, as phones do.
+function createImage(format = "jpeg", { width = 40, height = 30 } = {}) {
+  return require("sharp")({
+    create: { width, height, channels: 3, background: "#4a7" },
+  })
+    .withExif({
+      IFD0: { Make: "Testphone" },
+      IFD3: { GPSLatitudeRef: "N", GPSLatitude: "59/1 28/1 0/1" },
+    })
+    .toFormat(format)
+    .toBuffer();
+}
+
+module.exports = {
+  PASSWORD,
+  connect,
+  createImage,
+  emptyDatabase,
+  readSchema,
+  startApp,
+  usePhotoStore,
+};

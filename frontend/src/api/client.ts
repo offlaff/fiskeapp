@@ -17,14 +17,18 @@ export async function api<T = void>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  // The browser sets the type itself for a form with a photo.
+  const isForm = body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       signal,
       headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        body === undefined || isForm
+          ? undefined
+          : { "Content-Type": "application/json" },
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     });
   } catch (error) {
     if (signal?.aborted) throw error;

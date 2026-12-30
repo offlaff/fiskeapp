@@ -4,40 +4,22 @@ const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { after, before, beforeEach, test } = require("node:test");
 
-if (!/_test$/.test(process.env.TEST_DB || "")) {
-  throw new Error("Set TEST_DB to a throwaway database ending in _test");
-}
-process.env.DB = process.env.TEST_DB;
-process.env.JWT_SECRET = "test-secret";
-process.env.CLOUDINARY_URL = "cloudinary://key:secret@test";
-
-// Stand-in for Cloudinary, so no test contacts the real service.
-const { uploader } = require("cloudinary").v2;
-let cloudinaryFails = false;
-let uploads = [];
-uploader.upload_stream = (options, callback) => ({
-  end(buffer) {
-    uploads.push({ options, buffer });
-    if (cloudinaryFails) return callback({ message: "down" });
-    callback(null, {
-      secure_url: `https://res.cloudinary.com/test/${options.public_id}.png`,
-    });
-  },
-});
-
+const { createImage, usePhotoStore } = require("./helpers");
 const app = require("../app");
 const db = require("../db");
 const PinService = require("../services/pinService");
 const AuthService = require("../services/authService");
 const { createSession } = require("../services/sessionService");
 const { createVald } = require("../services/spaceService");
+const { createShare } = require("../services/catchShares");
 
 const PNG = Buffer.from("89504e470d0a1a0a0000", "hex");
-const JPEG = Buffer.from("ffd8ffe000104a464946", "hex");
 const authService = new AuthService();
+const store = usePhotoStore();
 let server;
 let base;
 let valdId;
+let space;
 let users;
 
 const CATCH = {
@@ -60,23 +42,24 @@ function send(method, url, { user, fields = {}, image, type } = {}) {
   return fetch(base + url, { method, body, headers });
 }
 
-function createPin(values = {}) {
-  return db.pins.create({
+async function createPin({ published = true, ...values } = {}) {
+  const pin = await db.pins.create({
     ...CATCH,
     weight: 4.4,
     length: 75,
     latitude: 59.45,
     longitude: 6.38,
-    published: true,
     userId: users.owner.id,
-    valdId,
     ...values,
   });
+  const status = published ? "approved" : "waiting";
+  await createShare(pin, space, { status, location: "exact" });
+  return pin;
 }
 
 before(async () => {
   await db.sequelize.sync({ force: true });
-  const space = await createVald({ name: "Test", river: "Test", slug: "test" });
+  space = await createVald({ name: "Test", river: "Test", slug: "test" });
   valdId = space.valdId;
   await db.species.bulkCreate([{ name: "Laks" }, { name: "Fjellørret" }]);
   users = {};
@@ -102,8 +85,8 @@ before(async () => {
 });
 
 beforeEach(async () => {
-  cloudinaryFails = false;
-  uploads = [];
+  store.isDown = false;
+  store.photos.clear();
   await db.pins.destroy({ where: {} });
 });
 
@@ -128,26 +111,29 @@ test("only real image files are accepted, new and edited", async () => {
     assert.equal(response.status, 400);
     assert.match((await response.json()).errors[0].msg, /JPG- eller PNG/);
   }
-  assert.equal(uploads.length, 0);
+  assert.equal(store.photos.size, 0);
   assert.equal(await db.pins.count(), 1);
 });
 
-test("real photos are uploaded and saved with an https address", async () => {
-  for (const image of [PNG, JPEG]) {
+test("photos are saved without metadata, and hidden until approval", async () => {
+  for (const format of ["png", "jpeg"]) {
     const response = await send("POST", "/pins/add-pins", {
       user: users.owner,
       fields: { ...CATCH, lat: 59.45, lng: 6.38 },
-      image,
+      image: await createImage(format),
       type: "image/png",
     });
     assert.equal(response.status, 200);
     const { pin } = await response.json();
-    assert.match(pin.image, /^https:/);
     assert.equal(pin.published, false);
     assert.equal(pin.weight, 4.4);
+    const photo = await fetch(new URL(pin.image, base));
+    assert.equal(photo.status, 404);
   }
-  assert.notEqual(uploads[0].options.public_id, uploads[1].options.public_id);
-  assert.deepEqual(uploads[1].buffer, JPEG);
+  assert.equal(store.photos.size, 2);
+  for (const buffer of store.photos.values()) {
+    assert.ok(!buffer.includes("Exif"));
+  }
 });
 
 test("a photo over 4 MB is refused with a message", async () => {
@@ -162,12 +148,12 @@ test("a photo over 4 MB is refused with a message", async () => {
 });
 
 test("a failed photo upload gives a message and saves nothing", async () => {
-  cloudinaryFails = true;
+  store.isDown = true;
   const pin = await createPin();
   const options = {
     user: users.owner,
     fields: { ...CATCH, name: "Endret" },
-    image: PNG,
+    image: await createImage(),
     type: "image/png",
   };
   for (const [method, url] of [

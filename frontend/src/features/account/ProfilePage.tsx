@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import { ErrorText, Field, Form, useAction, useTitle } from "../../components/ui";
+import { clearDraft } from "../catches/draft";
 import { useSession, useUser } from "./session";
 
 export function VerifyNotice() {
@@ -88,6 +89,7 @@ export function ProfilePage() {
         onClick={() =>
           void run(async () => {
             await api("POST", "/auth/logout");
+            clearDraft();
             await navigate("/app/logg-inn", { replace: true });
             setUser(null);
           })

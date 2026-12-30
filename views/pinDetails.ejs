@@ -101,12 +101,12 @@
       <tbody>
         <tr>
           <td><h1 class="h4">Vekt:</h1></td>
-          <td><h1 class="h4">${escapeHtml(pin.weight)}kg</h1></p>
+          <td><h1 class="h4">${escapeHtml(getMeasure(pin.weight, "kg") || "-")}</h1></p>
 </td>
         </tr>
         <tr>
           <td><p class="h6">Lengde:</p></td>
-          <td>    <p class="h6"> ${escapeHtml(pin.length)}cm</p>
+          <td>    <p class="h6"> ${escapeHtml(getMeasure(pin.length, "cm") || "-")}</p>
 </td>
         </tr>
         <tr>
@@ -121,7 +121,7 @@
         </tr>
         <tr>
           <td><p class="h6">Agn:</p></td>
-          <td> <p class="h6"> ${escapeHtml(pin.bait)}  ${pin.baitInfo ? `(${escapeHtml(pin.baitInfo)})` : "" }</p>
+          <td> <p class="h6"> ${escapeHtml(pin.bait || "-")}  ${pin.baitInfo ? `(${escapeHtml(pin.baitInfo)})` : "" }</p>
 </td>
         </tr>
       </tbody>
@@ -129,7 +129,11 @@
 
     `
 
-    initMap();
+    if (pin.latitude == null || pin.longitude == null) {
+      document.getElementById("fishDetailMap").style.display = "none";
+    } else {
+      initMap();
+    }
     fishImage();
     hideLoggedInElements();
   </script>

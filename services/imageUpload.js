@@ -1,4 +1,5 @@
 const multer = require("multer");
+const { AppError } = require("./errors");
 
 const MAX_IMAGE_SIZE = 4 * 1024 * 1024;
 
@@ -15,14 +16,17 @@ function isJpegOrPng(buffer) {
   );
 }
 
-// Uploads stay in memory and go straight to Cloudinary. Nothing a user sends
-// is written to a folder this site serves.
+// Uploads stay in memory until services/photoService.js has made a clean copy.
+// Nothing a user sends is written to a folder this site serves.
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_IMAGE_SIZE, files: 1, fields: 20 },
 });
 
-function sendImageError(res, msg) {
+function sendImageError(req, res, next, msg) {
+  if (req.originalUrl.startsWith("/api/")) {
+    return next(new AppError(400, "invalid_photo", msg));
+  }
   return res.status(400).json({ success: false, errors: [{ msg }] });
 }
 
@@ -30,15 +34,17 @@ function handleImageUpload(req, res, next) {
   upload.single("image")(req, res, (error) => {
     if (error?.code === "LIMIT_FILE_SIZE") {
       return sendImageError(
+        req,
         res,
+        next,
         "Bildet er for stort. Maksimal filstørrelse er 4 MB.",
       );
     }
     if (error) {
-      return sendImageError(res, "Bildet kunne ikke lastes opp.");
+      return sendImageError(req, res, next, "Bildet kunne ikke lastes opp.");
     }
     if (req.file && !isJpegOrPng(req.file.buffer)) {
-      return sendImageError(res, "Bildet må være en JPG- eller PNG-fil.");
+      return sendImageError(req, res, next, "Bildet må være en JPG- eller PNG-fil.");
     }
     return next();
   });

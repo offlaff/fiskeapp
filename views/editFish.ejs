@@ -48,6 +48,7 @@
     <div class="form-group mb-3">
       <label>Agn</label>
       <select class="form-select" id="bait">
+        <option value="">Velg agn</option>
         <option <%= pin.bait === "flue"? "selected": ""%> value="flue">Flue</option>
         <option <%= pin.bait === "sluk"? "selected": ""%> value="sluk">Sluk</option>
         <option <%= pin.bait === "wobbler"? "selected": ""%> value="wobbler">Wobbler</option>
@@ -141,8 +142,10 @@
       formdata.append("bait", bait);
       formdata.append("baitInfo", document.getElementById("baitInfo").value);
       formdata.append("published", published);
-      formdata.append("latitude", pin.latitude);
-      formdata.append("longitude", pin.longitude);
+      if (pin.latitude != null && pin.longitude != null) {
+        formdata.append("latitude", pin.latitude);
+        formdata.append("longitude", pin.longitude);
+      }
       if (image) {
         formdata.append("image", image);
       }
@@ -180,7 +183,11 @@
     initMap();
 
     function addMarker(pin) {
-      const marker = L.marker([pin.latitude, pin.longitude], {
+      const place = [
+        pin.latitude ?? window.coords.center[0],
+        pin.longitude ?? window.coords.center[1],
+      ];
+      const marker = L.marker(place, {
         draggable: true,
       }).addTo(map);
 
