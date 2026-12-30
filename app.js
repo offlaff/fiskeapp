@@ -149,31 +149,46 @@ app.get("/s/:site/register", getValdFromParam, function (req, res, next) {
     site: req.params.site,
   });
 });
-app.get("/s/:site/submitFish", getValdFromParam, isAuth, function (req, res, next) {
-  res.render("submitFish", {
-    title: "Express",
-    user: req.user,
-    coords,
-    site: req.params.site,
-  });
-});
+app.get(
+  "/s/:site/submitFish",
+  getValdFromParam,
+  isAuth,
+  function (req, res, next) {
+    res.render("submitFish", {
+      title: "Express",
+      user: req.user,
+      coords,
+      site: req.params.site,
+    });
+  },
+);
 
-app.get("/s/:site/addFish", getValdFromParam, isAdmin, function (req, res, next) {
-  res.render("addFish", {
-    title: "Express",
-    user: req.user,
-    coords,
-    site: req.params.site,
-  });
-});
+app.get(
+  "/s/:site/addFish",
+  getValdFromParam,
+  isAdmin,
+  function (req, res, next) {
+    res.render("addFish", {
+      title: "Express",
+      user: req.user,
+      coords,
+      site: req.params.site,
+    });
+  },
+);
 
-app.get("/s/:site/addFishUser", getValdFromParam, isAuth, function (req, res, next) {
-  res.render("addFishUser", {
-    title: "Express",
-    user: req.user,
-    site: req.params.site,
-  });
-});
+app.get(
+  "/s/:site/addFishUser",
+  getValdFromParam,
+  isAuth,
+  function (req, res, next) {
+    res.render("addFishUser", {
+      title: "Express",
+      user: req.user,
+      site: req.params.site,
+    });
+  },
+);
 
 app.get("/s/:site/pin/:id", getValdFromParam, async function (req, res) {
   try {
