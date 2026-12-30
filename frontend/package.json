@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^2.0.0",
     "react": "^19.3.0",
