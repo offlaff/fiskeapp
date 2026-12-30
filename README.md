@@ -18,9 +18,9 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
   - Species
   - Image
   - Map coordinates
-- User registration and login
-- JWT-based authentication
-- Admin/user roles
+- One account for every group and vald, with verified e-mail and password reset
+- Groups that only members can see, joined by invitation link
+- Member, moderator, admin and owner roles, separate in each group and vald
 - Admin moderation of unpublished catches
 - Edit and delete catches
 - Search catches by name and year
@@ -38,12 +38,12 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
 - EJS
 - Sequelize
 - MySQL
-- JWT
 - bcrypt
 - Multer
 - Cloudinary
 - Leaflet
 - Leaflet MarkerCluster
+- React and Vite (the new app, under `/app`)
 
 ## Installation
 
@@ -71,7 +71,7 @@ DB_PASSWORD=your_database_password
 DB_HOST=localhost
 DB_PORT=3306
 
-JWT_SECRET=your_jwt_secret
+APP_URL=http://localhost:5173
 INIT_SECRET=your_private_initialization_secret
 
 ADMIN_NAME=Admin
@@ -106,11 +106,11 @@ npm run db:duplicate-indexes
 npm run db:duplicate-indexes -- --apply
 ```
 
-Add `kvaestad` to your database:
+Add a vald, and name its owner after that person has registered:
 
-```sql
-INSERT INTO valds (name, river, site, createdAt, updatedAt)
-VALUES ('kvaestad', 'suldalslaagen', 'kvaestad', NOW(), NOW());
+```bash
+npm run vald:setup -- --slug kvaestad --name Kvæstad --river Suldalslågen
+npm run vald:setup -- --slug kvaestad --owner you@example.com
 ```
 
 Add fish species to your database:
@@ -139,13 +139,28 @@ The root route redirects to:
 
 /s/kvaestad
 
+### The new app
+
+Accounts, groups and members are in the React app in `frontend/`. For development, run it beside the server and open http://localhost:5173/app:
+
+```bash
+npm ci --prefix frontend
+npm run dev --prefix frontend
+```
+
+`npm run build --prefix frontend` builds it, and the server then shows it at http://localhost:3000/app. Set `APP_URL` to the address you use. It is the start of the links in e-mails.
+
+No e-mail service is connected. Outside production, e-mails are printed in the server's terminal.
+
+`services/accessRules.js` lists what each role may do. Change a rule there, and nowhere else.
+
 ### Admin user
 
 the app includes an init route that creates an admin user from the environment variables.
 
 ## Tests
 
-The tests need their own MySQL database. They delete its tables, so its name must end in `_test`. The user must also be allowed to create databases, and `mysqldump` and `mysql` must be installed:
+The tests need their own MySQL database. They delete its tables, so its name must end in `_test`. The user must also be allowed to create databases, and `mysqldump` and `mysql` must be installed. Build the new app first (`npm run build --prefix frontend`), because the tests check that the server shows it:
 
 ```bash
 TEST_DB=fiskeapp_test DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=... DB_PASSWORD=... npm test

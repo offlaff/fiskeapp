@@ -13,6 +13,16 @@ WORKDIR /app
 ENV NODE_ENV="production"
 
 
+# Build the new app, which the server shows under /app
+FROM base AS frontend
+WORKDIR /app/frontend
+COPY frontend/package-lock.json frontend/package.json ./
+# --include=dev because the build tools are dev dependencies
+RUN npm ci --include=dev
+COPY frontend .
+RUN npm run build
+
+
 # Throw-away build stage to reduce size of final image
 FROM base AS build
 
@@ -33,6 +43,7 @@ FROM base
 
 # Copy built application
 COPY --from=build /app /app
+COPY --from=frontend /app/frontend/dist /app/frontend/dist
 
 # Setup sqlite3 on a separate volume
 RUN mkdir -p /data
