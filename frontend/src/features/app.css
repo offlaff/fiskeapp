@@ -18,8 +18,20 @@
   color: var(--ink);
   font-family: "Schibsted Grotesk Variable", system-ui, sans-serif;
   font-size: 1rem;
+  -webkit-font-smoothing: antialiased; /* Text is heavier on a Mac without it. */
   line-height: 1.45;
   min-height: 100dvh;
+}
+
+/* Bold is for names and numbers people look for, headings and the main button. */
+.app strong,
+.app b {
+  font-weight: 600;
+}
+
+.app .listRow strong,
+.app .choice strong {
+  font-weight: 500;
 }
 
 .app *,
@@ -38,7 +50,7 @@
 
 .app h1 {
   font-size: 1.75rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -46,7 +58,7 @@
 .app h2,
 .app legend {
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .app small {
@@ -152,7 +164,7 @@
 .app .tag {
   flex: none;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .app .button {
@@ -163,7 +175,7 @@
   cursor: pointer;
   display: block;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   min-height: 3.25rem;
   overflow-wrap: anywhere;
   padding: 0.75rem 1rem;
@@ -179,7 +191,7 @@
   background: var(--card);
   border-color: var(--field-line);
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .app .button.secondary:hover {
@@ -190,7 +202,7 @@
   background: transparent;
   border-color: var(--danger);
   color: var(--danger);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .app .button.danger:hover {
@@ -220,14 +232,14 @@
   cursor: pointer;
   flex: none;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   min-height: 2.75rem;
 }
 
 .app .field {
   display: flex;
   flex-direction: column;
-  font-weight: 600;
+  font-weight: 500;
   gap: 0.25rem;
 }
 
@@ -281,7 +293,7 @@
 
 .app .errorText {
   color: var(--danger);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* On a phone the main menu is at the bottom, within reach of a thumb. */
@@ -304,7 +316,7 @@
   border-radius: 0.75rem;
   color: var(--quiet);
   display: flex;
-  font-weight: 600;
+  font-weight: 400;
   justify-content: center;
   min-height: 3rem;
   padding: 0 0.875rem;
@@ -326,14 +338,14 @@
 .app .mainNav a.primary {
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .app .mainNav a.active,
 .app .tabs a.active {
   background: var(--selected);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .app .content {
@@ -374,7 +386,7 @@
   align-items: center;
   color: var(--on-accent);
   display: flex;
-  font-weight: 600;
+  font-weight: 400;
   gap: 0.25rem;
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -386,7 +398,7 @@
   border-radius: 99px;
   display: flex;
   flex: none;
-  font-weight: 700;
+  font-weight: 500;
   height: 2.75rem;
   justify-content: center;
   width: 2.75rem;
@@ -410,30 +422,26 @@
   padding: 0.5rem 0.5rem 0;
 }
 
+/* On a computer the menus are at the top, and the page gets the full width. */
 @media (min-width: 50rem) {
-  .app .shell {
-    display: grid;
-    grid-template-columns: 14rem minmax(0, 1fr);
-    min-height: 100dvh;
-  }
-
   .app .mainNav {
-    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     border-top: 0;
-    flex-direction: column;
-    padding: 1rem 0.75rem;
+    padding: 0.5rem 1.5rem;
     position: static;
   }
 
   .app .mainNav a {
     flex: none;
     flex-direction: row;
-    text-align: left;
     font-size: 1rem;
-    gap: 0.75rem;
-    justify-content: flex-start;
-    min-height: 3rem;
+    gap: 0.5rem;
+    min-height: 2.75rem;
     padding: 0 0.875rem;
+  }
+
+  .app .mainNav a:last-child {
+    margin-left: auto;
   }
 
   .app .content {
@@ -441,15 +449,43 @@
   }
 
   .app .content main {
+    margin: 0 auto;
     max-width: 40rem;
     padding: 1.75rem 2rem 3rem;
   }
 
+  .app .spaceBar {
+    align-items: center;
+    background: var(--accent);
+    display: flex;
+    gap: 1.5rem;
+    justify-content: space-between;
+    padding: 0 1.5rem;
+  }
+
+  .app .spaceHeader {
+    min-width: 0;
+  }
+
   .app .spaceHeader a {
-    padding: 1rem 2rem;
+    padding: 0.75rem 0.875rem;
   }
 
   .app .tabs {
-    padding: 0.75rem 1.25rem 0;
+    flex: none;
+    padding: 0.5rem 0;
+  }
+
+  .app .tabs a {
+    min-height: 2.75rem;
+  }
+
+  .app .tabs a:not(.active) {
+    color: var(--on-accent);
+  }
+
+  .app .tabs a:focus-visible {
+    outline-color: var(--on-accent);
+    outline-offset: -3px;
   }
 }

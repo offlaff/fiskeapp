@@ -181,7 +181,7 @@ export function SpaceCatchesPage() {
           </div>
         )}
       </section>
-      <section aria-label="Liste" className="stack">
+      <section aria-label="Liste" className="stack catchList">
         <Filters list={list} />
         <p role="status">
           {isEmpty
@@ -197,13 +197,15 @@ export function SpaceCatchesPage() {
             Vis alle
           </button>
         )}
-        {list.catches.map((item) => (
-          <CatchItem
-            isSelected={selectedIds.includes(item.id)}
-            item={item}
-            key={item.id}
-          />
-        ))}
+        <div className="catchGrid">
+          {list.catches.map((item) => (
+            <CatchItem
+              isSelected={selectedIds.includes(item.id)}
+              item={item}
+              key={item.id}
+            />
+          ))}
+        </div>
       </section>
     </main>
   );

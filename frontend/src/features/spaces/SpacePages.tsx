@@ -71,37 +71,39 @@ export function SpaceLayout() {
   const canInvite = space.allowed.includes("invitations.manage");
   return (
     <>
-      <div className="spaceHeader">
-        <Link aria-label={`${space.name}. Bytt gruppe eller vald`} to="/app">
-          <strong>{space.name}</strong>
-          <span>
-            {getTypeName(space.type)}
-            {space.role &&
-              ` · du er ${getRoleName(space.role, space.type).toLowerCase()}`}
-          </span>
-          <span className="switch">
-            Bytt
-            <Icon name="down" />
-          </span>
-        </Link>
-      </div>
-      {space.role && (
-        <nav aria-label={space.name} className="tabs">
-          <NavLink end to={base}>
-            Fangster
-          </NavLink>
-          {space.needsApproval && space.allowed.includes("catches.approve") && (
-            <NavLink to={`${base}/godkjenn`}>
-              Godkjenn{space.waitingCount ? ` (${space.waitingCount})` : ""}
+      <div className="spaceBar">
+        <div className="spaceHeader">
+          <Link aria-label={`${space.name}. Bytt gruppe eller vald`} to="/app">
+            <strong>{space.name}</strong>
+            <span>
+              {getTypeName(space.type)}
+              {space.role &&
+                ` · du er ${getRoleName(space.role, space.type).toLowerCase()}`}
+            </span>
+            <span className="switch">
+              Bytt
+              <Icon name="down" />
+            </span>
+          </Link>
+        </div>
+        {space.role && (
+          <nav aria-label={space.name} className="tabs">
+            <NavLink end to={base}>
+              Fangster
             </NavLink>
-          )}
-          {space.allowed.includes("members.view") && (
-            <NavLink to={`${base}/medlemmer`}>Medlemmer</NavLink>
-          )}
-          {canInvite && <NavLink to={`${base}/inviter`}>Inviter</NavLink>}
-          <NavLink to={`${base}/om`}>Om</NavLink>
-        </nav>
-      )}
+            {space.needsApproval && space.allowed.includes("catches.approve") && (
+              <NavLink to={`${base}/godkjenn`}>
+                Godkjenn{space.waitingCount ? ` (${space.waitingCount})` : ""}
+              </NavLink>
+            )}
+            {space.allowed.includes("members.view") && (
+              <NavLink to={`${base}/medlemmer`}>Medlemmer</NavLink>
+            )}
+            {canInvite && <NavLink to={`${base}/inviter`}>Inviter</NavLink>}
+            <NavLink to={`${base}/om`}>Om</NavLink>
+          </nav>
+        )}
+      </div>
       <Outlet context={{ space, reload } satisfies SpaceContext} />
     </>
   );

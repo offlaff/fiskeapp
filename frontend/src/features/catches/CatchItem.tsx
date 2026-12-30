@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import type { SharedCatch } from "../../api/sharedCatches";
 import { Icon } from "../../components/Icon";
@@ -21,18 +20,10 @@ export function CatchItem({
   showSpace?: boolean;
 }) {
   const isApproved = item.status === "approved";
-  const link = useRef<HTMLAnchorElement>(null);
-  // Only where the map and the list are side by side.
-  useEffect(() => {
-    if (isSelected && matchMedia("(min-width: 70rem)").matches) {
-      link.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [isSelected]);
 
   return (
     <Link
       className={`panel catchItem${isSelected ? " isSelected" : ""}`}
-      ref={link}
       to={`/app/fangst/${item.id}`}
     >
       {item.photo && (

@@ -97,7 +97,7 @@
   color: var(--on-accent);
   display: flex;
   font-size: 1.0625rem;
-  font-weight: 700;
+  font-weight: 600;
   justify-content: center;
 }
 
@@ -137,7 +137,7 @@
   min-height: 16rem;
 }
 
-/* Under the map on a phone, so it never covers the pin. */
+/* Under the map, so it never covers the pin. */
 .app .panel.selected {
   align-items: flex-start;
   display: flex;
@@ -184,6 +184,11 @@
   position: sticky;
   top: 0;
   width: 3rem;
+}
+
+.app .catchGrid {
+  display: grid;
+  gap: 1rem;
 }
 
 .app .filters {
@@ -236,7 +241,7 @@
 
 .app .catchText strong {
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -251,6 +256,10 @@
   flex-direction: column;
   max-width: 45%;
   text-align: right;
+}
+
+.app .catchAside b {
+  font-weight: 500;
 }
 
 .app .catchAside .icon {
@@ -295,41 +304,48 @@
 }
 
 .app .facts dd {
-  font-weight: 600;
+  font-weight: 400;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
+/* The map across the page, and the catches below it. */
 @media (min-width: 50rem) {
   .app .content main.catches {
+    gap: 1.25rem;
     max-width: none;
-  }
-}
-
-/* Map and list side by side, with the map in view while the list scrolls. */
-@media (min-width: 70rem) {
-  .app .content main.catches {
-    align-items: start;
-    gap: 1.5rem;
-    grid-template-columns: minmax(0, 1fr) 26rem;
-  }
-
-  .app .mapColumn {
-    position: sticky;
-    top: 1.75rem;
+    padding: 0 0 3rem;
   }
 
   .app .catches .mapBox {
-    height: calc(100dvh - 3.5rem);
+    border-radius: 0;
+    border-width: 0 0 1px;
+    height: 55dvh;
+    min-height: 20rem;
   }
 
-  .app .panel.selected {
-    left: 4.5rem;
-    margin: 0;
-    max-height: 40%;
-    max-width: 24rem;
-    position: absolute;
-    right: 0.75rem;
-    top: 0.75rem;
+  .app .catches .panel.selected {
+    margin: 0.75rem auto 0;
+    max-width: 40rem;
+  }
+
+  .app .catchList {
+    margin: 0 auto;
+    max-width: 76rem;
+    padding: 0 2rem;
+    width: 100%;
+  }
+
+  .app .catchList .filters {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .app .catchList .filters input {
+    grid-column: auto;
+  }
+
+  .app .catchGrid {
+    align-items: start;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
   }
 }
