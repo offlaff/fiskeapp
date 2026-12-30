@@ -7,13 +7,18 @@ import {
 } from "react-router-dom";
 import { useState } from "react";
 import { api } from "../../api/client";
-import { acceptInvitation, type User } from "../../api/spaces";
+import { acceptInvitation, joinSpace, type User } from "../../api/spaces";
 import { Field, Form, useTitle } from "../../components/ui";
 import { getHomePath } from "../spaces/lastSpace";
 import { useSession } from "./session";
 
-// Where the person was going, or the invitation they are answering.
-export type LoginState = { from?: Location; invitation?: string } | null;
+// Where the person was going, the invitation they are answering, or the vald
+// they are joining from its own page.
+export type LoginState = {
+  from?: Location;
+  invitation?: string;
+  vald?: { slug: string; name: string };
+} | null;
 
 // Pages nobody logs in to reach. People log out from the second one.
 const NOT_DESTINATIONS = /^\/app(\/meg)?\/?$/;
@@ -37,6 +42,18 @@ function useFinishLogin() {
       return;
     }
     setUser(user);
+    if (state?.vald) {
+      const { slug } = state.vald;
+      try {
+        await joinSpace(slug);
+        await refresh();
+        void navigate(`/app/sted/${slug}`, { replace: true });
+      } catch {
+        // Coverage may have dropped. The vald's page has a button to try again.
+        void navigate(`/app/vald/${slug}`, { replace: true });
+      }
+      return;
+    }
     const from = state?.from;
     void navigate(
       from && !NOT_DESTINATIONS.test(from.pathname) ? from : getHomePath(user),
@@ -52,6 +69,7 @@ export function LoginPage() {
   return (
     <main className="narrow stack">
       <h1>Logg inn</h1>
+      {state?.vald && <p>Så blir du med i {state.vald.name}.</p>}
       <Form
         onSubmit={async (values) =>
           finish(await api<User>("POST", "/auth/login", values))
@@ -88,16 +106,25 @@ export function RegisterPage() {
   return (
     <main className="narrow stack">
       <h1>Lag konto</h1>
-      <p>Du bruker samme konto i alle grupper og vald.</p>
+      <p>
+        {state?.vald && `Så blir du med i ${state.vald.name}. `}
+        Du bruker samme konto i alle grupper og vald.
+      </p>
       <Form
         onSubmit={async (values) =>
           finish(await api<User>("POST", "/auth/register", values))
         }
-        submitLabel={state?.invitation ? "Lag konto og bli med" : "Lag konto"}
+        submitLabel={
+          state?.invitation || state?.vald ? "Lag konto og bli med" : "Lag konto"
+        }
       >
         <Field
           autoComplete="name"
-          hint="De andre i gruppene dine ser navnet."
+          hint={
+            state?.vald
+              ? "Administratorene i valdet ser navnet."
+              : "De andre i gruppene dine ser navnet."
+          }
           label="Navn"
           minLength={2}
           name="fullName"

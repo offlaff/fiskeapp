@@ -489,3 +489,74 @@
     outline-offset: -3px;
   }
 }
+
+/* The sign with a QR code. On paper it fills an A4 page by itself. */
+.app .sign {
+  align-items: center;
+  color: #000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.app .sign h2 {
+  font-size: 1.75rem;
+  overflow-wrap: anywhere;
+}
+
+.app .sign ol {
+  margin: 0;
+  padding-left: 1.5rem;
+  text-align: left;
+}
+
+.app .signAddress {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.app .qrCode {
+  height: auto;
+  max-width: 18rem;
+  width: 100%;
+}
+
+@media print {
+  @page {
+    margin: 15mm;
+    size: A4 portrait;
+  }
+
+  body:has(.sign) {
+    background: #fff !important; /* styles.css has it too. */
+  }
+
+  .app:has(.sign) {
+    min-height: 0;
+  }
+
+  .app:has(.sign) :is(.mainNav, .spaceBar, .noPrint) {
+    display: none;
+  }
+
+  .app:has(.sign) .content,
+  .app .content main:has(.sign) {
+    max-width: none;
+    padding: 0;
+  }
+
+  .app .sign {
+    border: 0;
+    font-size: 16pt;
+    gap: 7mm;
+  }
+
+  .app .sign h2 {
+    font-size: 36pt;
+  }
+
+  .app .sign .qrCode {
+    max-width: 125mm;
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import {
   Link,
+  Navigate,
   NavLink,
   Outlet,
   useLocation,
@@ -11,17 +12,14 @@ import {
 import { ApiError } from "../../api/client";
 import {
   getSpace,
-  joinSpace,
   leaveSpace,
   type SpaceDetails,
 } from "../../api/spaces";
 import { Icon } from "../../components/Icon";
 import {
   ConfirmButton,
-  ErrorText,
   LoadError,
   Loading,
-  useAction,
   useLoad,
   useTitle,
 } from "../../components/ui";
@@ -75,7 +73,8 @@ export function SpaceLayout() {
   }
 
   const base = `/app/sted/${space.slug}`;
-  const canInvite = space.allowed.includes("invitations.manage");
+  // People join a vald from the sign, and a group by invitation.
+  const hasSign = space.type === "vald" && space.joinPolicy !== "invite";
   return (
     <>
       <div className="spaceBar">
@@ -106,46 +105,19 @@ export function SpaceLayout() {
             {space.allowed.includes("members.view") && (
               <NavLink to={`${base}/medlemmer`}>Medlemmer</NavLink>
             )}
-            {canInvite && <NavLink to={`${base}/inviter`}>Inviter</NavLink>}
+            {hasSign
+              ? space.allowed.includes("members.manage") && (
+                  <NavLink to={`${base}/skilt`}>QR-kode</NavLink>
+                )
+              : space.allowed.includes("invitations.manage") && (
+                  <NavLink to={`${base}/inviter`}>Inviter</NavLink>
+                )}
             <NavLink to={`${base}/om`}>Om</NavLink>
           </nav>
         )}
       </div>
       <Outlet context={{ space, reload } satisfies SpaceContext} />
     </>
-  );
-}
-
-function JoinVald({ space, reload }: SpaceContext) {
-  const { refresh } = useSession();
-  const { isBusy, error, run } = useAction();
-  return (
-    <main className="stack">
-      <h1>{space.name}</h1>
-      <p>
-        {space.joinPolicy === "request"
-          ? "En administrator må godta deg før du kan registrere fangster her."
-          : "Bli med for å registrere fangster her."}
-      </p>
-      <ErrorText>{error}</ErrorText>
-      {space.joinPolicy !== "invite" && (
-        <button
-          className="button"
-          disabled={isBusy}
-          onClick={() =>
-            void run(async () => {
-              await joinSpace(space.slug);
-              await refresh();
-              reload();
-            })
-          }
-          type="button"
-        >
-          Bli med
-        </button>
-      )}
-      {space.publicCatches && <a href={`/s/${space.slug}`}>Se kartet</a>}
-    </main>
   );
 }
 
@@ -161,7 +133,7 @@ function useLeave({ space }: SpaceContext) {
 
 export function SpaceHomePage({ catches }: { catches: ReactNode }) {
   const context = useSpace();
-  const { space, reload } = context;
+  const { space } = context;
   useTitle(space.name);
   const leave = useLeave(context);
 
@@ -179,7 +151,11 @@ export function SpaceHomePage({ catches }: { catches: ReactNode }) {
       </main>
     );
   }
-  return space.role ? catches : <JoinVald reload={reload} space={space} />;
+  return space.role ? (
+    catches
+  ) : (
+    <Navigate replace to={`/app/vald/${space.slug}`} />
+  );
 }
 
 export function AboutPage() {

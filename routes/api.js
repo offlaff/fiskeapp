@@ -167,6 +167,10 @@ router.post("/spaces/:slug/join", async (req, res) => {
   res.json(await spaces.joinSpace(req.user, req.params.slug));
 });
 
+router.get("/spaces/:slug/sign", async (req, res) => {
+  res.json(await spaces.getSignAddress(req.user, req.params.slug));
+});
+
 router.post("/spaces/:slug/leave", async (req, res) => {
   await spaces.leaveSpace(req.user, req.params.slug);
   res.status(204).end();

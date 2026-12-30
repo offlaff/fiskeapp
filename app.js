@@ -72,6 +72,12 @@ app.get("/", (req, res) => {
   res.redirect("/s/kvaestad");
 });
 
+// Printed as a QR code on signs at the valds, so this address can never change.
+// Where it leads can, which is why the redirect is temporary.
+app.get("/v/:slug", (req, res) => {
+  res.redirect(302, `/app/vald/${encodeURIComponent(req.params.slug)}`);
+});
+
 app.get("/s/:site", getValdFromParam, async function (req, res, next) {
   const { years, defaultYears } = await pinService.getYearFilters(req.valdId);
   res.render("index", {

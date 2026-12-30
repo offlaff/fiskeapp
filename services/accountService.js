@@ -2,6 +2,7 @@
 const bcrypt = require("bcrypt");
 const { Op } = require("sequelize");
 const db = require("../db");
+const { getAppUrl } = require("./appUrl");
 const { getPasswordError, hashPassword } = require("./authService");
 const { AppError } = require("./errors");
 const { canSendMail, sendMail } = require("./mailer");
@@ -32,16 +33,6 @@ function requireMail() {
       "Vi kan ikke sende e-post ennå.",
     );
   }
-}
-
-// The address comes from a setting, never from the request, because a request
-// can claim to be for any host.
-function getAppUrl() {
-  const url = process.env.APP_URL;
-  if (!url && process.env.NODE_ENV === "production") {
-    throw new Error("Set APP_URL to the address of this site.");
-  }
-  return url || "http://localhost:5173";
 }
 
 async function sendLink(user, purpose) {
