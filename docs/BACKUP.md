@@ -38,6 +38,18 @@ This only reads from the database. It saves a new folder in `fiskeapp-backups`, 
 
 The command lists photos it could not save and ends with an error, but the database is still saved. Older photos with a path such as `/images/…` are in `public/images` in the project. A folder without `backup.json` is unfinished, so delete it.
 
+### With MySQL Workbench instead
+
+If your computer cannot run the command against production, use Workbench:
+
+1. Connect to production and open **Server > Data Export**. Choose the app's schema, **Dump Structure and Data** and **Export to Self-Contained File**. Leave **Include Create Schema** off, and save the file outside the project folder.
+2. In **Advanced Options**, set `set-gtid-purged` to `OFF`.
+3. On your **local** connection, create an empty schema such as `fiskeapp_restore`, and import the file into it with **Server > Data Import**.
+4. Compare the number of rows in each table with production.
+5. Point the `DB_*` settings at the local copy and run `npm run db:backup`. That saves the photos, which the export does not include.
+
+If the import stops with error 3546 on `SET @@GLOBAL.GTID_PURGED`, step 2 was missed. Export again, or delete that whole statement, up to its semicolon, from a copy of the file. It is not part of your data. Drop the half-imported schema and create it again before you retry.
+
 ## Test a restore
 
 Do this after the first backup, and then every three months. Use a MySQL server on your own computer, never the production server.
