@@ -183,6 +183,8 @@ for (const type of ["group", "vald"]) {
       delete: false,
       remove: false,
       review: false,
+      report: true,
+      block: true,
     });
     assert.deepEqual(await listIds(slug, member), [item.id]);
     assert.equal(await canOpen(item, member), true);

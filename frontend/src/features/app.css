@@ -378,6 +378,34 @@ body:has(.app) {
   white-space: pre-line;
 }
 
+.app .cases {
+  list-style: none;
+}
+
+.app .report {
+  border-left: 3px solid var(--field-line);
+  overflow-wrap: anywhere;
+  padding-left: 0.75rem;
+}
+
+.app .tag.urgent {
+  align-self: flex-start;
+  color: var(--attention);
+}
+
+.app summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+
+.app summary small {
+  margin-left: 1.125rem;
+}
+
+.app details[open] > summary {
+  margin-bottom: 1rem;
+}
+
 .app .season table {
   border-collapse: collapse;
   margin: 0.5rem 0 0;

@@ -5,9 +5,15 @@ const db = require("../db");
 
 // pins.valdId and pins.published are what the previous version of the app
 // reads. A hidden position is left out completely, because that version would
-// show it. This version never reads them to decide who sees a catch.
+// show it, and so is what is hidden after a report. This version never reads
+// them to decide who sees a catch.
 async function updateLegacyPin(pin, share, space, transaction) {
-  const isShown = Boolean(share && space.valdId && share.location === "exact");
+  const isHidden =
+    pin.moderation === "hidden" ||
+    (pin.moderation === "photo_hidden" && Boolean(pin.image));
+  const isShown = Boolean(
+    share && space.valdId && share.location === "exact" && !isHidden,
+  );
   await pin.update(
     {
       valdId: isShown ? space.valdId : null,
@@ -28,6 +34,12 @@ async function createShare(pin, space, { status, location }, transaction) {
 
 async function updateShare(pin, share, space, values, transaction) {
   await share.update(values, { transaction });
+  await updateLegacyPin(pin, share, space, transaction);
+}
+
+// Hides a catch or its photo after a report, or shows it again.
+async function moderatePin(pin, share, space, values, transaction) {
+  await pin.update(values, { transaction });
   await updateLegacyPin(pin, share, space, transaction);
 }
 
@@ -74,6 +86,7 @@ module.exports = {
   addMissingShares,
   createShare,
   endSharesOf,
+  moderatePin,
   removeShare,
   updateShare,
 };

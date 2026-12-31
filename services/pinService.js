@@ -2,6 +2,7 @@
 // in the new app.
 const db = require("../db");
 const { QueryTypes } = require("sequelize");
+const { SHOWN } = require("./catchService");
 const { updateShare } = require("./catchShares");
 
 // Everything the old pages get to know about a catch.
@@ -12,8 +13,11 @@ const COLUMNS = `SELECT pins.id, pins.name, pins.length, pins.weight, pins.bait,
     AS latitude,
   IF(:showsHidden OR catch_shares.location = 'exact', pins.longitude, NULL)
     AS longitude,
-  IF(catch_photos.id IS NULL, pins.image,
-    CONCAT('/api/v1/catches/', pins.id, '/photo?v=', catch_photos.id)) AS image`;
+  CASE
+    WHEN pins.moderation <> 'visible' THEN NULL
+    WHEN catch_photos.id IS NULL THEN pins.image
+    ELSE CONCAT('/api/v1/catches/', pins.id, '/photo?v=', catch_photos.id)
+  END AS image`;
 
 const TABLES = `FROM pins
   JOIN catch_shares ON catch_shares.pinId = pins.id
@@ -22,7 +26,8 @@ const TABLES = `FROM pins
   LEFT JOIN species ON species.id = pins.speciesId
   LEFT JOIN catch_photos ON catch_photos.pinId = pins.id`;
 
-const IS_PUBLIC = "catch_shares.status = 'approved' AND spaces.publicCatches";
+const IS_PUBLIC = `catch_shares.status = 'approved' AND spaces.publicCatches
+  AND pins.moderation <> 'hidden'`;
 
 class PinService {
   async #find(valdId, where, { showsHidden = false, ...replacements } = {}) {
@@ -62,9 +67,11 @@ class PinService {
 
   // For those who approve, and for the person who registered the catch.
   getWaiting(valdId) {
-    return this.#find(valdId, "catch_shares.status = 'waiting'", {
-      showsHidden: true,
-    });
+    return this.#find(
+      valdId,
+      "catch_shares.status = 'waiting' AND pins.moderation <> 'hidden'",
+      { showsHidden: true },
+    );
   }
 
   async getPinForEdit(id, valdId) {
@@ -81,6 +88,14 @@ class PinService {
       `catch_shares.status <> 'approved' AND pins.userId = :userId
       ORDER BY pins.createdAt DESC`,
       { userId, showsHidden: true },
+    );
+  }
+
+  // Someone else's catch that is hidden after a report cannot be opened here.
+  canCorrect(pin, req) {
+    return (
+      pin.userId === req.user.id ||
+      (req.can("catches.correct") && pin.moderation !== "hidden")
     );
   }
 
@@ -182,7 +197,11 @@ class PinService {
       );
       const oldPhoto = storageId ? pin.photo : null;
       await pin.update(
-        { ...values, ...(storageId && { image: null }) },
+        {
+          ...values,
+          ...(storageId && { image: null }),
+          ...(storageId && pin.moderation === "photo_hidden" && SHOWN),
+        },
         { transaction },
       );
       await updateShare(

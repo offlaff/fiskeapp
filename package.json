@@ -10,6 +10,7 @@
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed-test-data.js",
     "vald:setup": "node scripts/setup-vald.js",
+    "reports:handlers": "node scripts/report-handlers.js",
     "db:backup": "node scripts/backup.js",
     "db:photos": "node scripts/backup.js --photos",
     "db:restore": "node scripts/restore.js",

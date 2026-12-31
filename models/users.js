@@ -25,6 +25,13 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: "active",
       },
+      // Sees and decides reports in every group and vald. Has nothing to do
+      // with roles. Set with scripts/report-handlers.js.
+      handlesReports: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
     },
     { timestamps: true }
   );

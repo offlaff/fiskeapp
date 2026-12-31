@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import {
   ConfirmButton,
@@ -69,6 +69,21 @@ export function ProfilePage() {
       <h1>{user.name}</h1>
       <p>{user.email}</p>
       <VerifyNotice />
+      <ul className="panel list">
+        {user.openCaseCount !== undefined && (
+          <li>
+            <Link className="listRow" to="/app/saker">
+              <span className="grow">Rapporter å behandle</span>
+              <span className="tag">{user.openCaseCount}</span>
+            </Link>
+          </li>
+        )}
+        <li>
+          <Link className="listRow" to="/app/trygghet">
+            <span className="grow">Trygghet: blokkerte og dine rapporter</span>
+          </Link>
+        </li>
+      </ul>
       <section className="panel stack">
         <h2>Bytt passord</h2>
         {isChanged ? (

@@ -25,7 +25,18 @@ export type SharedCatch = {
   space: Pick<Space, "slug" | "name" | "type"> | null;
   status: Status | null;
   isMine: boolean;
-  can: { edit: boolean; delete: boolean; remove: boolean; review: boolean };
+  can: {
+    edit: boolean;
+    delete: boolean;
+    remove: boolean;
+    review: boolean;
+    report: boolean;
+    block: boolean;
+  };
+  // Only to the person who registered it, when something is hidden after a
+  // report. The note says why.
+  moderation?: "photo_hidden" | "hidden";
+  moderationNote?: string | null;
   revision?: number;
   reviewNote?: string | null;
 };

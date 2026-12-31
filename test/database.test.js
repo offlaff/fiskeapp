@@ -108,7 +108,10 @@ test("valds and users from before memberships are copied", async () => {
   const [after] = await connection.query("SELECT * FROM users");
   assert.deepEqual(
     after,
-    users.map((user) => ({ ...user, emailVerifiedAt: null, status: "active" })),
+    users.map((user) => ({ ...user, emailVerifiedAt: null,
+      status: "active",
+      handlesReports: 0,
+    })),
   );
 });
 
@@ -159,7 +162,11 @@ test("a vald's catches keep their audience, approval and position", async () => 
   const [after] = await connection.query("SELECT * FROM pins");
   assert.deepEqual(
     after,
-    pins.map((pin) => ({ ...pin, released: null, submissionId: null })),
+    pins.map((pin) => ({ ...pin, released: null,
+      submissionId: null,
+      moderation: "visible",
+      moderationNote: null,
+    })),
   );
 });
 

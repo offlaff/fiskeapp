@@ -49,6 +49,7 @@ export type User = {
   email: string;
   emailVerified: boolean;
   returnedCount: number; // Own catches that were sent back for correction
+  openCaseCount?: number; // Only for those who handle reports
   spaces: Space[];
 };
 

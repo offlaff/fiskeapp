@@ -155,7 +155,7 @@ export function MembersPage() {
             );
             return (
               <li key={member.id}>
-                {member.canManage ? (
+                {!member.isMe ? (
                   <Link className="listRow" to={String(member.id)}>
                     {content}
                   </Link>
@@ -182,7 +182,6 @@ function getRoles(space: Space): Role[] {
 export function MemberPage() {
   const { space } = useSpace();
   const { id } = useParams();
-  const navigate = useNavigate();
   const { data, error, reload } = useLoad(space.slug, (signal) =>
     getMembers(space.slug, signal),
   );
@@ -190,7 +189,7 @@ export function MemberPage() {
   useTitle(member ? getName(member) : "Medlem");
   const list = `/app/sted/${space.slug}/medlemmer`;
 
-  if (error || (data && !member?.canManage)) {
+  if (error || (data && (!member || member.isMe))) {
     return (
       <main className="stack">
         <ErrorText>Fant ikke medlemmet.</ErrorText>
@@ -209,10 +208,28 @@ export function MemberPage() {
     <main className="stack">
       <Link to={list}>Tilbake til medlemmer</Link>
       <h1>{getName(member)}</h1>
+      {member.canManage && <ManageMember member={member} onChange={reload} />}
+      <Link to="rapporter">Rapporter eller blokker</Link>
+    </main>
+  );
+}
+
+function ManageMember({
+  member,
+  onChange,
+}: {
+  member: Member;
+  onChange: () => void;
+}) {
+  const { space } = useSpace();
+  const navigate = useNavigate();
+  const list = `/app/sted/${space.slug}/medlemmer`;
+  return (
+    <>
       <Form
         onSubmit={async ({ role }) => {
           await changeRole(space.slug, member.id, role as Role);
-          reload();
+          onChange();
           void navigate(list);
         }}
         submitLabel="Lagre rolle"
@@ -250,7 +267,7 @@ export function MemberPage() {
         }}
         question={`${getName(member)} mister tilgangen med en gang, og kan bare komme tilbake hvis en administrator godtar det.`}
       />
-    </main>
+    </>
   );
 }
 

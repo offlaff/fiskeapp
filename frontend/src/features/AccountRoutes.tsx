@@ -31,6 +31,13 @@ import { CatchPage } from "./catches/CatchPage";
 import { UnsentNotice, UnsentProvider } from "./catches/UnsentCatches";
 import { ProfilePage } from "./account/ProfilePage";
 import { SessionProvider, useSession } from "./account/session";
+import { CasesPage } from "./safety/CasesPage";
+import {
+  ReportCatchPage,
+  ReportMemberPage,
+  ReportSpacePage,
+} from "./safety/ReportPages";
+import { SafetyPage } from "./safety/SafetyPage";
 import { InvitationPage } from "./spaces/InvitationPage";
 import { InvitePage, MemberPage, MembersPage } from "./spaces/MemberPages";
 import { SeasonsPage } from "./spaces/SeasonsPage";
@@ -61,7 +68,7 @@ function RequireLogin() {
   if (!user) {
     return <Navigate replace state={{ from: location }} to="/app/logg-inn" />;
   }
-  const { returnedCount } = user;
+  const { returnedCount, openCaseCount = 0 } = user;
   // A group's own pages belong under the first item too.
   const isInSpaces = /^\/app(\/(sted|ny-gruppe).*)?\/?$/.test(location.pathname);
   const slug = location.pathname.match(/^\/app\/sted\/([^/]+)/)?.[1];
@@ -100,7 +107,15 @@ function RequireLogin() {
             </NavLink>
             <NavLink to="/app/meg">
               <Icon name="me" />
-              Meg
+              <span>
+                Meg
+                {openCaseCount > 0 && (
+                  <span className="badge">
+                    {openCaseCount}
+                    <span className="visuallyHidden"> rapporter venter</span>
+                  </span>
+                )}
+              </span>
             </NavLink>
           </nav>
         </header>
@@ -143,6 +158,9 @@ export function AccountRoutes() {
             <Route element={<OwnCatchesPage />} path="fangster" />
             <Route element={<CatchPage />} path="fangst/:id" />
             <Route element={<EditCatchPage />} path="fangst/:id/rediger" />
+            <Route element={<ReportCatchPage />} path="fangst/:id/rapporter" />
+            <Route element={<SafetyPage />} path="trygghet" />
+            <Route element={<CasesPage />} path="saker" />
             <Route element={<SpaceLayout />} path="sted/:slug">
               <Route
                 element={<SpaceHomePage catches={<SpaceCatchesPage />} />}
@@ -154,6 +172,11 @@ export function AccountRoutes() {
               <Route element={<AboutPage />} path="om" />
               <Route element={<MembersPage />} path="medlemmer" />
               <Route element={<MemberPage />} path="medlemmer/:id" />
+              <Route
+                element={<ReportMemberPage />}
+                path="medlemmer/:id/rapporter"
+              />
+              <Route element={<ReportSpacePage />} path="klage" />
               <Route element={<InvitePage />} path="inviter" />
               <Route element={<SignPage />} path="skilt" />
             </Route>

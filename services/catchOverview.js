@@ -1,9 +1,16 @@
 // Totals and the downloadable list for a group or a vald. Both hold only
-// approved catches, so they say nothing about what still waits for approval.
+// approved catches, so they say nothing about what still waits for approval,
+// and none that are hidden after a report. A block changes nothing here.
 const db = require("../db");
 const { requireAccess, record } = require("./spaceService");
-const { describeCatch, DETAILS, findOpenSpace, getFilter, SHARE } =
-  require("./catchService");
+const {
+  describeCatch,
+  DETAILS,
+  findOpenSpace,
+  getFilter,
+  IS_NOT_HIDDEN,
+  SHARE,
+} = require("./catchService");
 
 const { col, fn, literal } = db.sequelize.constructor;
 
@@ -16,6 +23,7 @@ const approvedIn = (space) => ({
 async function getSeasons(user, slug) {
   const { space } = await findOpenSpace(user, slug);
   const rows = await db.pins.findAll({
+    where: IS_NOT_HIDDEN,
     include: [
       { ...approvedIn(space), include: [], attributes: [] },
       { model: db.species, as: "species", attributes: [] },
@@ -93,7 +101,7 @@ async function exportCatches(user, slug, { year, withHidden }) {
   const { space, role } = await requireAccess(user, slug, "catches.export");
   const filter = getFilter({ year: String(year ?? "") });
   const pins = await db.pins.findAll({
-    where: filter,
+    where: { ...filter, ...IS_NOT_HIDDEN },
     include: [...DETAILS, approvedIn(space)],
     order: [
       ["date", "ASC"],

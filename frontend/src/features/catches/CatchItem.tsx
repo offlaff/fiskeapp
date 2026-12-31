@@ -51,6 +51,11 @@ export function CatchItem({
               Skjult sted
             </span>
           )}
+          {item.moderation && (
+            <b className="status">
+              {item.moderation === "hidden" ? "Skjult" : "Bildet er skjult"}
+            </b>
+          )}
           {item.status && !isApproved && (
             <b className="status">{STATUS_NAMES[item.status]}</b>
           )}

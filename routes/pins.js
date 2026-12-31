@@ -178,8 +178,7 @@ router.patch(
         return res.status(404).json({ message: "pin not found" });
       }
 
-      const isOwner = pin.userId === req.user.id;
-      if (!isOwner && !req.can("catches.correct")) {
+      if (!pinService.canCorrect(pin, req)) {
         return res.status(403).json({ message: "unauthorized" });
       }
 

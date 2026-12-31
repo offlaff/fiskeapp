@@ -6,6 +6,7 @@
 const { Op, UniqueConstraintError } = require("sequelize");
 const db = require("../db");
 const { can } = require("./accessRules");
+const { getHiddenUserIds, isBlockedBetween } = require("./blockService");
 const { getText, readCatch } = require("./catchInput");
 const {
   addMissingShares,
@@ -44,10 +45,14 @@ const SHARE = {
   as: "share",
   include: { model: db.spaces },
 };
+// A catch that nothing is hidden about.
+const SHOWN = { moderation: "visible", moderationNote: null };
 const DETAILS = [
   { model: db.species, as: "species", attributes: ["name"] },
   { model: db.catchPhotos, as: "photo", attributes: ["id", "storageId"] },
 ];
+
+const IS_NOT_HIDDEN = { moderation: { [Op.ne]: "hidden" } };
 
 function describeAccess(pin, user, role) {
   const share = pin.share;
@@ -57,13 +62,18 @@ function describeAccess(pin, user, role) {
     space?.status === "active" && can(space.type, role, action);
   const isOpen =
     space?.status === "active" && space.type === "vald" && space.publicCatches;
-  const canReview = may("catches.approve") && space.needsApproval;
+  const isHidden = pin.moderation === "hidden";
+  const canReview =
+    may("catches.approve") && space.needsApproval && !isHidden;
   return {
     isOwner,
+    isModerator: may("catches.approve"),
     canView:
       isOwner ||
-      may("catches.approve") ||
-      (share?.status === "approved" && (may("catches.view") || isOpen)),
+      (!isHidden &&
+        (may("catches.approve") ||
+          (share?.status === "approved" && (may("catches.view") || isOpen)))),
+    canViewPhoto: isOwner || pin.moderation === "visible",
     canViewLocation:
       isOwner ||
       share?.location === "exact" ||
@@ -74,6 +84,8 @@ function describeAccess(pin, user, role) {
     canRemove: !isOwner && may("catches.remove"),
     canReview,
     canFollowReview: isOwner || canReview,
+    canReport: Boolean(user) && !isOwner,
+    canBlock: Boolean(user) && !isOwner && pin.userId !== null,
   };
 }
 
@@ -116,7 +128,7 @@ function describeCatch(pin, user, role) {
       location !== "none" && access.canViewLocation
         ? { latitude: pin.latitude, longitude: pin.longitude }
         : null,
-    photo: getPhotoPath(pin),
+    photo: access.canViewPhoto ? getPhotoPath(pin) : null,
     space: space
       ? { slug: space.slug, name: space.name, type: space.type }
       : null,
@@ -127,7 +139,14 @@ function describeCatch(pin, user, role) {
       delete: access.canDelete,
       remove: access.canRemove,
       review: access.canReview,
+      report: access.canReport,
+      block: access.canBlock,
     },
+    ...(access.isOwner &&
+      pin.moderation !== "visible" && {
+        moderation: pin.moderation,
+        moderationNote: pin.moderationNote,
+      }),
     ...(pin.share &&
       access.canFollowReview && {
         revision: pin.share.revision,
@@ -156,6 +175,13 @@ async function findCatch(user, id, transaction) {
   const role = pin && (await getRole(user, pin.share?.space, transaction));
   const access = pin && describeAccess(pin, user, role);
   if (!access?.canView) {
+    throw notFound();
+  }
+  if (
+    !access.isOwner &&
+    !access.isModerator &&
+    (await isBlockedBetween(user?.id, pin.userId, transaction))
+  ) {
     throw notFound();
   }
   return { pin, role, access };
@@ -218,16 +244,27 @@ async function findOpenSpace(user, slug) {
 }
 
 // The catches this person may see in a space: the approved ones, and their own
-// whatever their status. The filters never look at where a catch was taken.
+// whatever their status. Not the ones hidden after a report or by a block. The
+// filters never look at where a catch was taken.
 async function listCatches(user, slug, query) {
   const { space, role } = await findOpenSpace(user, slug);
   const share = {
     ...SHARE,
     where: { spaceId: space.id },
   };
+  const blockedIds = await getHiddenUserIds(user, {
+    isModerator: can(space.type, role, "catches.approve"),
+  });
   const isVisible = {
     [Op.or]: [
-      { "$share.status$": "approved" },
+      {
+        "$share.status$": "approved",
+        ...IS_NOT_HIDDEN,
+        // Old catches may have no owner, and NOT IN would leave them out.
+        ...(blockedIds.length > 0 && {
+          userId: { [Op.or]: [null, { [Op.notIn]: blockedIds }] },
+        }),
+      },
       ...(user ? [{ userId: user.id }] : []),
     ],
   };
@@ -318,6 +355,7 @@ async function listWaiting(user, slug) {
   const { space, role } = await requireAccess(user, slug, "catches.approve");
   await addMissingShares(space);
   const pins = await db.pins.findAll({
+    where: IS_NOT_HIDDEN,
     include: [
       ...DETAILS,
       { ...SHARE, where: { spaceId: space.id, status: "waiting" } },
@@ -470,7 +508,12 @@ async function updateCatch(user, id, body, file) {
       const replacesPhoto = Boolean(storageId) || removesPhoto;
       const oldPhoto = replacesPhoto ? pin.photo : null;
       await pin.update(
-        { ...input.values, ...(replacesPhoto && { image: null }) },
+        {
+          ...input.values,
+          ...(replacesPhoto && { image: null }),
+          // Only the photo was the problem, and it is gone.
+          ...(replacesPhoto && pin.moderation === "photo_hidden" && SHOWN),
+        },
         { transaction },
       );
       if (pin.share) {
@@ -584,7 +627,14 @@ async function reviewCatch(user, id, { status, revision, note }) {
 
 // Returns a tag that changes with the photo, and a function that fetches it.
 async function getPhoto(user, id, isSmall) {
-  const { pin } = await findCatch(user, id);
+  const { pin, access } = await findCatch(user, id);
+  if (!access.canViewPhoto) {
+    throw notFound();
+  }
+  return describePhoto(pin, isSmall);
+}
+
+function describePhoto(pin, isSmall) {
   if (!pin.photo && !photos.getOldPhotoUrl(pin.image)) {
     throw notFound();
   }
@@ -597,15 +647,20 @@ async function getPhoto(user, id, isSmall) {
 
 module.exports = {
   DETAILS,
+  IS_NOT_HIDDEN,
   SHARE,
+  SHOWN,
   countReturned,
   createCatch,
   deleteCatch,
   describeCatch,
+  describePhoto,
+  findCatch,
   findOpenSpace,
   getCatch,
   getFilter,
   getPhoto,
+  getPhotoPath,
   listCatches,
   listOwnCatches,
   listWaiting,

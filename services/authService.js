@@ -1,5 +1,6 @@
 const bcrypt = require("bcrypt");
 const db = require("../db");
+const { AppError } = require("./errors");
 const { addMember, addMissingMembership } = require("./spaceService");
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -73,7 +74,8 @@ class AuthService {
     });
   }
 
-  // Returns the user, or null if the details are wrong.
+  // Returns the user, or null if the details are wrong. Throws if the account
+  // is closed.
   async checkLogin(identifier, password) {
     if (typeof identifier !== "string" || typeof password !== "string") {
       return null;
@@ -88,8 +90,16 @@ class AuthService {
       password,
       user?.password ?? NO_PASSWORD,
     );
-    if (!user || !isMatch || user.status !== "active") {
+    if (!user || !isMatch) {
       return null;
+    }
+    // Only told to someone who knows the password.
+    if (user.status !== "active") {
+      throw new AppError(
+        403,
+        "account_closed",
+        "Kontoen er stengt. Mener du det er feil, ta kontakt med dem som driver Der tok an.",
+      );
     }
     await addMissingMembership(user);
     return user;

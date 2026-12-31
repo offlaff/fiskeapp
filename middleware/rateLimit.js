@@ -69,11 +69,20 @@ const saveCatchLimiter = createLimiter({
   limit: 120,
 });
 
+// Reports and blocks, also per person. High enough for someone who is being
+// bothered, low enough to stop someone from filling the queue.
+const reportLimiter = createLimiter({
+  keyGenerator: (req) => String(req.user.id),
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: 40,
+});
+
 module.exports = {
   accountLimiter,
   createGroupLimiter,
   invitationLimiter,
   loginLimiters,
   registerLimiter,
+  reportLimiter,
   saveCatchLimiter,
 };

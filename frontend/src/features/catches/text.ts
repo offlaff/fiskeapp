@@ -15,7 +15,9 @@ export const STATUS_NAMES: Record<Status, string> = {
 
 const number = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 3 });
 
-export function getTitle(item: SharedCatch) {
+export function getTitle(
+  item: Pick<SharedCatch, "speciesName" | "weight" | "length">,
+) {
   const size =
     item.weight !== null
       ? formatWeight(item.weight)

@@ -12,15 +12,18 @@ const {
   invitationLimiter,
   loginLimiters,
   registerLimiter,
+  reportLimiter,
   saveCatchLimiter,
 } = require("../middleware/rateLimit");
 const accounts = require("../services/accountService");
 const AuthService = require("../services/authService");
+const blocks = require("../services/blockService");
 const catches = require("../services/catchService");
 const { exportCatches, getSeasons } = require("../services/catchOverview");
 const { AppError } = require("../services/errors");
 const { handleImageUpload } = require("../services/imageUpload");
 const { canSendMail } = require("../services/mailer");
+const reports = require("../services/reportService");
 const {
   createSession,
   endSession,
@@ -54,6 +57,10 @@ async function describeUser(user) {
     email: user.email,
     emailVerified: Boolean(user.emailVerifiedAt),
     returnedCount: await catches.countReturned(user),
+    // Only for those who handle reports.
+    ...(user.handlesReports && {
+      openCaseCount: await reports.countOpenCases(user),
+    }),
     spaces: await spaces.listSpaces(user),
   };
 }
@@ -200,6 +207,32 @@ router.delete("/spaces/:slug/members/:id", async (req, res) => {
   res.status(204).end();
 });
 
+router.post(
+  "/spaces/:slug/members/:id/report",
+  reportLimiter,
+  async (req, res) => {
+    const { slug, id } = req.params;
+    res
+      .status(201)
+      .json(await reports.reportMember(req.user, slug, id, req.body));
+  },
+);
+
+router.post(
+  "/spaces/:slug/members/:id/block",
+  reportLimiter,
+  async (req, res) => {
+    await reports.blockMember(req.user, req.params.slug, req.params.id);
+    res.status(204).end();
+  },
+);
+
+router.post("/spaces/:slug/report", reportLimiter, async (req, res) => {
+  res
+    .status(201)
+    .json(await reports.reportSpace(req.user, req.params.slug, req.body));
+});
+
 router.get("/spaces/:slug/invitations", async (req, res) => {
   res.json(await spaces.listInvitations(req.user, req.params.slug));
 });
@@ -271,9 +304,7 @@ router.get("/catches/:id", async (req, res) => {
 
 // The browser may keep the photo, but must ask every time whether the viewer
 // still has access.
-router.get("/catches/:id/photo", async (req, res) => {
-  const isSmall = req.query.size === "small";
-  const { tag, read } = await catches.getPhoto(req.user, req.params.id, isSmall);
+async function sendPhoto(req, res, { tag, read }) {
   res.set({
     "Cache-Control": "private, no-cache",
     "Content-Type": "image/jpeg",
@@ -289,6 +320,16 @@ router.get("/catches/:id/photo", async (req, res) => {
     throw error;
   });
   return res.send(photo);
+}
+
+const isSmall = (req) => req.query.size === "small";
+
+router.get("/catches/:id/photo", async (req, res) => {
+  await sendPhoto(
+    req,
+    res,
+    await catches.getPhoto(req.user, req.params.id, isSmall(req)),
+  );
 });
 
 router.use("/catches/:id", requireLogin);
@@ -316,6 +357,57 @@ router.post("/catches/:id/remove", async (req, res) => {
 router.post("/catches/:id/review", async (req, res) => {
   const { status, revision, note } = req.body;
   await catches.reviewCatch(req.user, req.params.id, { status, revision, note });
+  res.status(204).end();
+});
+
+router.post("/catches/:id/report", reportLimiter, async (req, res) => {
+  res
+    .status(201)
+    .json(await reports.reportCatch(req.user, req.params.id, req.body));
+});
+
+router.post("/catches/:id/block", reportLimiter, async (req, res) => {
+  await reports.blockCatchOwner(req.user, req.params.id);
+  res.status(204).end();
+});
+
+// What this person has reported, and who they have blocked.
+router.get("/safety", requireLogin, async (req, res) => {
+  const [blocked, reported] = await Promise.all([
+    blocks.listBlocks(req.user),
+    reports.listOwnReports(req.user),
+  ]);
+  res.json({ blocked, reported });
+});
+
+router.delete("/blocks/:id", requireLogin, async (req, res) => {
+  await blocks.removeBlock(req.user, req.params.id);
+  res.status(204).end();
+});
+
+// The queue. reportService checks that the person handles reports.
+router.use("/cases", requireLogin);
+router.use("/reports", requireLogin);
+
+router.get("/cases", async (req, res) => {
+  res.json(await reports.listCases(req.user));
+});
+
+router.get("/reports/:id/photo", async (req, res) => {
+  await sendPhoto(
+    req,
+    res,
+    await reports.getReportPhoto(req.user, req.params.id, isSmall(req)),
+  );
+});
+
+router.post("/cases/decide", async (req, res) => {
+  await reports.decide(req.user, req.body);
+  res.status(204).end();
+});
+
+router.post("/cases/undo", async (req, res) => {
+  await reports.undo(req.user, req.body);
   res.status(204).end();
 });
 

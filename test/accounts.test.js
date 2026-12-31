@@ -213,6 +213,9 @@ test("expired links and suspended accounts do not work", async () => {
   await db.users.update({ status: "suspended" }, { where: { id: user.id } });
   await expect(401, "GET", "/me", { as: user });
   await expect(401, "POST", "/auth/login", {
+    body: { email: user.email, password: "wrong-password" },
+  });
+  await expect(403, "POST", "/auth/login", {
     body: { email: user.email, password: PASSWORD },
   });
 });

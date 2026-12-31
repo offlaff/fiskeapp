@@ -132,8 +132,7 @@ app.get(
       return res.status(404).send("Fangsten finnes ikke");
     }
 
-    const isOwner = found.userId === req.user.id;
-    if (!isOwner && !req.can("catches.correct")) {
+    if (!pinService.canCorrect(found, req)) {
       return res.status(403).send("Ingen tilgang");
     }
 

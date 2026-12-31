@@ -221,6 +221,9 @@ export function AboutPage() {
         </li>
       </ul>
       {isVald && <a href={`/s/${space.slug}`}>Åpne den gamle siden</a>}
+      <Link to={`/app/sted/${space.slug}/klage`}>
+        Klag på hvordan {space.name} styres
+      </Link>
       {space.role && (
         <ConfirmButton
           confirmLabel="Ja, forlat"

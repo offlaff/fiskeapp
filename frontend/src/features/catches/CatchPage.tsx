@@ -85,6 +85,26 @@ function StatusNotice({ item }: { item: SharedCatch }) {
   );
 }
 
+function ModerationNotice({ item }: { item: SharedCatch }) {
+  if (!item.moderation) return null;
+  const isPhoto = item.moderation === "photo_hidden";
+  return (
+    <section className="panel notice" role="status">
+      <strong>
+        {isPhoto
+          ? "Bildet er skjult etter en rapport"
+          : "Fangsten er skjult etter en rapport"}
+      </strong>
+      <p>{item.moderationNote}</p>
+      <p>
+        {isPhoto
+          ? "Bare du ser bildet. Du kan bytte det ut med et annet."
+          : "Bare du ser den."}
+      </p>
+    </section>
+  );
+}
+
 function Review({ item }: { item: SharedCatch }) {
   const navigate = useNavigate();
   const { isBusy, error, run } = useAction();
@@ -213,6 +233,7 @@ export function CatchPage() {
         />
       )}
       <h1>{getTitle(item)}</h1>
+      <ModerationNotice item={item} />
       <StatusNotice item={item} />
       {item.can.review && item.status === "waiting" && <Review item={item} />}
       <Facts item={item} />
@@ -249,6 +270,7 @@ export function CatchPage() {
           question="Fangsten og bildet blir borte for alle, også deg."
         />
       )}
+      {item.can.report && <Link to="rapporter">Rapporter eller blokker</Link>}
     </main>
   );
 }

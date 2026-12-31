@@ -6,6 +6,7 @@ const AuthService = require("../services/authService");
 const authService = new AuthService();
 const { isAuth, setSessionCookie } = require("../middleware/auth");
 const { loginLimiters, registerLimiter } = require("../middleware/rateLimit");
+const { AppError } = require("../services/errors");
 const { createSession } = require("../services/sessionService");
 const { getRoleInVald } = require("../services/spaceService");
 
@@ -51,6 +52,9 @@ router.post("/login", loginLimiters, async (req, res) => {
     setSessionCookie(res, await createSession(user.id));
     return res.status(200).json({ message: "Login successful" });
   } catch (err) {
+    if (err instanceof AppError) {
+      return res.status(err.status).json({ error: err.message });
+    }
     console.error("Error logging in:", err.message);
     return res.status(500).json({ error: "Server error" });
   }

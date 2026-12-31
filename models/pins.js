@@ -18,6 +18,14 @@ module.exports = (sequelize, DataTypes) => {
       released: DataTypes.BOOLEAN,
       // Chosen by the phone, so sending a form twice saves one catch.
       submissionId: DataTypes.CHAR(32),
+      // Set after a report. What is hidden is shown only to the person who
+      // registered the catch, with the note.
+      moderation: {
+        type: DataTypes.ENUM("visible", "photo_hidden", "hidden"),
+        allowNull: false,
+        defaultValue: "visible",
+      },
+      moderationNote: DataTypes.STRING(500),
       userId: {
         type: DataTypes.INTEGER,
         allowNull: true,

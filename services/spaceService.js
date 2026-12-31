@@ -167,6 +167,10 @@ async function getSpace(user, slug) {
     ...(can(space.type, role, "catches.approve") && {
       waitingCount: await db.catchShares.count({
         where: { ...where, status: "waiting" },
+        include: {
+          model: db.pins,
+          where: { moderation: { [Op.ne]: "hidden" } },
+        },
       }),
     }),
   };
