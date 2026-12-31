@@ -516,6 +516,53 @@ test("the form is checked", async () => {
   assert.equal(bare.isMine, true);
 });
 
+test("the answer says which fields are wrong", async () => {
+  const { slug, fisher } = await createSpace("group");
+  const response = await call("POST", `/spaces/${slug}/catches`, {
+    as: fisher,
+    form: { ...CATCH, submissionId: newId(), weight: "fem", name: "" },
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(Object.keys(response.body.error.fields).sort(), [
+    "name",
+    "weight",
+  ]);
+  assert.match(response.body.error.fields.weight, /Vekten/);
+});
+
+test("a person is told how many of their catches must be corrected", async () => {
+  const { slug, fisher, member, moderator } = await createSpace("vald");
+  const getCount = async (as) =>
+    (await call("GET", "/me", { as })).body.returnedCount;
+  const item = await submit(slug, fisher);
+  await submit(slug, fisher);
+  assert.equal(await getCount(fisher), 0);
+
+  await expect(204, "POST", `/catches/${item.id}/review`, {
+    as: moderator,
+    body: { status: "returned", revision: item.revision, note: "Lengde?" },
+  });
+  assert.equal(await getCount(fisher), 1);
+  assert.equal(await getCount(member), 0);
+  assert.equal(await getCount(moderator), 0);
+
+  // Nothing to do about it in a place they have left.
+  const membership = await db.memberships.findByPk(fisher.memberId);
+  await membership.destroy();
+  assert.equal(await getCount(fisher), 0);
+  await db.memberships.create({
+    spaceId: membership.spaceId,
+    userId: fisher.id,
+  });
+  assert.equal(await getCount(fisher), 1);
+
+  await expect(200, "PATCH", `/catches/${item.id}`, {
+    as: fisher,
+    form: { ...CATCH, revision: String(item.revision) },
+  });
+  assert.equal(await getCount(fisher), 0);
+});
+
 test("sending the same form again does not add another catch", async () => {
   const { slug, fisher, member } = await createSpace("vald");
   const other = await createSpace("group");

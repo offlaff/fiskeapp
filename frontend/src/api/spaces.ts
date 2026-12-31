@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, ApiError } from "./client";
 
 export type Role = "member" | "moderator" | "admin" | "owner";
 
@@ -48,6 +48,7 @@ export type User = {
   name: string;
   email: string;
   emailVerified: boolean;
+  returnedCount: number; // Own catches that were sent back for correction
   spaces: Space[];
 };
 
@@ -79,8 +80,25 @@ export type InvitationPreview = {
 
 const path = (slug: string) => `/spaces/${encodeURIComponent(slug)}`;
 
-export const getSpace = (slug: string, signal?: AbortSignal) =>
-  api<SpaceDetails>("GET", path(slug), undefined, signal);
+// The last answer for each, while the app is open.
+const known = new Map<string, SpaceDetails>();
+
+export async function getSpace(slug: string, signal?: AbortSignal) {
+  const space = await api<SpaceDetails>("GET", path(slug), undefined, signal);
+  known.set(slug, space);
+  return space;
+}
+
+// For the catch form, which must also work without coverage.
+export async function getSpaceOrKnown(slug: string, signal?: AbortSignal) {
+  try {
+    return await getSpace(slug, signal);
+  } catch (error) {
+    const space = known.get(slug);
+    if (space && error instanceof ApiError && error.status === 0) return space;
+    throw error;
+  }
+}
 export const createGroup = (name: string) =>
   api<Space>("POST", "/spaces", { name });
 export const joinSpace = (slug: string) =>

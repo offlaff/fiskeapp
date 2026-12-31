@@ -1,4 +1,11 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import {
   Link,
   useNavigate,
@@ -15,31 +22,87 @@ import {
   type SharedCatch,
   type Species,
 } from "../../api/sharedCatches";
-import { getSpace, type SpaceDetails } from "../../api/spaces";
+import {
+  getSpace,
+  getSpaceOrKnown,
+  type SpaceDetails,
+} from "../../api/spaces";
 import { Icon } from "../../components/Icon";
+import { useUnsavedChanges } from "../../components/UnsavedChanges";
 import {
   ErrorText,
   Field,
+  FieldError,
+  getErrorProps,
   LoadError,
   Loading,
   useLoad,
   useTitle,
 } from "../../components/ui";
 import { useSession, useUser } from "../account/session";
+import { checkFields, type FieldErrors } from "./checkFields";
 import {
   clearDraft,
   createSubmissionId,
   loadDraft,
   saveDraft,
+  toForm,
   type CatchFields,
 } from "./draft";
 import { getAreaBounds, getStartBounds, PickerMap } from "./maps";
-import { shrinkPhoto, toBlob } from "./photo";
+import { shrinkPhoto } from "./photo";
 import { BAIT_NAMES, getToday, toField } from "./text";
+import { isTemporary, useUnsent } from "./UnsentCatches";
 
 const LOCATION_TIMEOUT = 20000;
 
 type Change = (values: Partial<CatchFields>) => void;
+
+// Messages at the fields. show() returns false when nothing was wrong, and
+// otherwise moves to the first field with a message.
+function useFieldErrors(form: RefObject<HTMLFormElement | null>) {
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [shownCount, setShownCount] = useState(0);
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+  }, [form, shownCount]);
+  return {
+    errors,
+    show(next: FieldErrors) {
+      setErrors(next);
+      setShownCount((count) => count + 1);
+      return Object.keys(next).length > 0;
+    },
+    // A message goes away when its field is changed.
+    forget(values: Partial<CatchFields>) {
+      const names = Object.keys(values);
+      if (names.includes("length")) names.push("weight"); // One is enough.
+      setErrors((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([name]) => !names.includes(name)),
+        ),
+      );
+    },
+  };
+}
+
+// These have a place in the form for their message. The rest go at the bottom.
+const FIELD_NAMES = [
+  "slug",
+  "speciesId",
+  "weight",
+  "length",
+  "date",
+  "baitInfo",
+  "name",
+];
+
+function getFieldErrors(error: unknown): FieldErrors {
+  return error instanceof ApiError &&
+    Object.keys(error.fields).every((name) => FIELD_NAMES.includes(name))
+    ? error.fields
+    : {};
+}
 
 function getEmptyFields(slug: string, name: string): CatchFields {
   return {
@@ -58,16 +121,6 @@ function getEmptyFields(slug: string, name: string): CatchFields {
     photo: null,
     submissionId: createSubmissionId(),
   };
-}
-
-async function toForm(fields: CatchFields) {
-  const { slug: _slug, photo, latitude, longitude, ...texts } = fields;
-  const form = new FormData();
-  for (const [name, value] of Object.entries(texts)) form.append(name, value);
-  form.append("latitude", latitude === null ? "" : latitude.toFixed(7));
-  form.append("longitude", longitude === null ? "" : longitude.toFixed(7));
-  if (photo) form.append("image", await toBlob(photo), "photo.jpg");
-  return form;
 }
 
 function PhotoField({
@@ -329,15 +382,18 @@ function Audience({ space }: { space: SpaceDetails }) {
 }
 
 function FishFields({
+  errors,
   fields,
   species,
   onChange,
 }: {
+  errors: FieldErrors;
   fields: CatchFields;
   species: Species[];
   onChange: Change;
 }) {
   const text = (name: "name" | "weight" | "length" | "date" | "baitInfo") => ({
+    error: errors[name],
     name,
     onChange: (event: { target: { value: string } }) =>
       onChange({ [name]: event.target.value }),
@@ -348,6 +404,7 @@ function FishFields({
       <div className="field">
         <label htmlFor="speciesId">Art</label>
         <select
+          {...getErrorProps("speciesId", errors.speciesId)}
           id="speciesId"
           onChange={(event) => onChange({ speciesId: event.target.value })}
           required
@@ -360,7 +417,9 @@ function FishFields({
             </option>
           ))}
         </select>
+        <FieldError id="speciesId">{errors.speciesId}</FieldError>
       </div>
+      <p className="fieldNote">Fyll inn vekt, lengde eller begge.</p>
       <div className="pair">
         <Field
           {...text("weight")}
@@ -419,6 +478,14 @@ function FishFields({
 }
 
 export function NewCatchPage() {
+  const [params] = useSearchParams();
+  const unsentId = params.get("usendt") ?? "";
+  // A form of its own for each, so that they never mix.
+  return <NewCatchForm key={unsentId} unsentId={unsentId} />;
+}
+
+// unsentId is a catch the server refused, which the person is now correcting.
+function NewCatchForm({ unsentId }: { unsentId: string }) {
   useTitle("Registrer fangst");
   const user = useUser();
   const { setUser } = useSession();
@@ -436,25 +503,41 @@ export function NewCatchPage() {
       user.name ?? "",
     );
   };
+  const unsent = useUnsent();
+  const [refused] = useState(() =>
+    unsent.items.find(({ fields }) => fields.submissionId === unsentId),
+  );
   const [draft] = useState(() => {
-    const saved = loadDraft(user.id);
+    const saved = refused?.fields ?? loadDraft(user.id);
     const isMember = places.some((space) => space.slug === saved?.slug);
     return saved && { ...saved, slug: isMember ? saved.slug : "" };
   });
-  const [isRestored, setIsRestored] = useState(Boolean(draft));
+  const [isRestored, setIsRestored] = useState(Boolean(draft && !refused));
   const [fields, setFields] = useState(() => draft ?? getStart());
   const [kept, setKept] = useState("all");
   const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(refused?.error ?? null);
+  const form = useRef<HTMLFormElement>(null);
+  const { errors, show, forget } = useFieldErrors(form);
+  // The person may go on to something else while it is sending.
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   const { data: space, ...loading } = useLoad(fields.slug, async (signal) =>
-    fields.slug ? getSpace(fields.slug, signal) : undefined,
+    fields.slug ? getSpaceOrKnown(fields.slug, signal) : undefined,
   );
 
   function change(values: Partial<CatchFields>) {
+    forget(values);
     setFields((current) => {
       const next = { ...current, ...values };
-      setKept(saveDraft(user.id, next));
+      // The refused one is already kept, and there may be a draft as well.
+      if (!refused) setKept(saveDraft(user.id, next));
       return next;
     });
   }
@@ -462,16 +545,42 @@ export function NewCatchPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (isBusy) return;
-    setIsBusy(true);
     setError(null);
+    if (show(checkFields(fields))) return;
+
+    setIsBusy(true);
+    // From here it is among the unsent ones, so it is sent also if this page is
+    // closed. The draft goes first, because there may not be room for both.
+    if (!refused) clearDraft();
+    const isKept = unsent.keep(fields);
+    if (!isKept && !refused) setKept(saveDraft(user.id, fields));
     try {
-      const saved = await createCatch(fields.slug, await toForm(fields));
-      clearDraft();
-      await navigate(`/app/fangst/${saved.id}`, { replace: true });
+      const saved = isKept
+        ? await unsent.send(fields.submissionId)
+        : await createCatch(fields.slug, await toForm(fields));
+      if (!isKept) {
+        if (refused) unsent.remove(fields.submissionId);
+        else clearDraft();
+      }
+      if (!isOpen.current) return;
+      await navigate(saved ? `/app/fangst/${saved.id}` : "/app/fangster", {
+        replace: true,
+      });
     } catch (caught) {
+      if (!isOpen.current) return;
+      if (isKept && isTemporary(caught)) {
+        await navigate("/app/fangster", { replace: true });
+        window.scrollTo(0, 0); // The notice and the catch are at the top.
+        return;
+      }
       // The form is still on the phone, and is shown again after the login.
       if (caught instanceof ApiError && caught.status === 401) setUser(null);
-      setError(getMessage(caught));
+      if (isKept && !refused) {
+        // Something to correct here and now, so it is a draft again.
+        unsent.remove(fields.submissionId);
+        setKept(saveDraft(user.id, fields));
+      }
+      if (!show(getFieldErrors(caught))) setError(getMessage(caught));
       setIsBusy(false);
     }
   }
@@ -489,8 +598,13 @@ export function NewCatchPage() {
   }
   return (
     <main>
-      <form className="stack" onSubmit={(event) => void handleSubmit(event)}>
-        <h1>Registrer fangst</h1>
+      <form
+        className="stack"
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
+        ref={form}
+      >
+        <h1>{refused ? "Rett fangsten" : "Registrer fangst"}</h1>
         {isRestored && (
           <section className="panel notice stack">
             <p>Du har en fangst som ikke er sendt. Den er hentet fram igjen.</p>
@@ -511,6 +625,7 @@ export function NewCatchPage() {
         <div className="field">
           <label htmlFor="slug">Registreres i</label>
           <select
+            {...getErrorProps("slug", errors.slug)}
             id="slug"
             onChange={(event) => change({ slug: event.target.value })}
             required
@@ -523,6 +638,7 @@ export function NewCatchPage() {
               </option>
             ))}
           </select>
+          <FieldError id="slug">{errors.slug}</FieldError>
         </div>
         <PhotoField
           onChange={(photo) => change({ photo })}
@@ -532,6 +648,7 @@ export function NewCatchPage() {
           <LoadError error={loading.error} onRetry={loading.reload} />
         )}
         <FishFields
+          errors={errors}
           fields={fields}
           onChange={change}
           species={space?.species ?? []}
@@ -595,27 +712,41 @@ function EditForm({
   space?: SpaceDetails;
 }) {
   const navigate = useNavigate();
-  const [fields, setFields] = useState(() => getFields(item));
+  const { refresh } = useSession();
+  const [start] = useState(() => getFields(item));
+  const [fields, setFields] = useState(start);
   const [keepsPhoto, setKeepsPhoto] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const photo = fields.photo ?? (keepsPhoto ? item.photo : null);
-  const change: Change = (values) =>
+  const form = useRef<HTMLFormElement>(null);
+  const { errors, show, forget } = useFieldErrors(form);
+  const { allowLeaving, unsavedDialog } = useUnsavedChanges(
+    !keepsPhoto || JSON.stringify(fields) !== JSON.stringify(start),
+  );
+  const change: Change = (values) => {
+    forget(values);
     setFields((current) => ({ ...current, ...values }));
+  };
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (isBusy) return;
-    setIsBusy(true);
     setError(null);
+    // An old catch may be in no group or vald.
+    const { slug: _slug, ...mistakes } = checkFields(fields);
+    if (show(mistakes)) return;
+    setIsBusy(true);
     try {
-      const form = await toForm(fields);
-      form.append("revision", String(item.revision ?? ""));
-      if (!photo) form.append("removePhoto", "true");
-      await updateCatch(item.id, form);
+      const data = await toForm(fields);
+      data.append("revision", String(item.revision ?? ""));
+      if (!photo) data.append("removePhoto", "true");
+      await updateCatch(item.id, data);
+      allowLeaving();
+      void refresh(); // The number of catches to correct may be lower now.
       await navigate(`/app/fangst/${item.id}`, { replace: true });
     } catch (caught) {
-      setError(getMessage(caught));
+      if (!show(getFieldErrors(caught))) setError(getMessage(caught));
       setIsBusy(false);
     }
   }
@@ -625,7 +756,13 @@ function EditForm({
     space?.needsApproval &&
     !(space.allowed.includes("catches.approve") && item.status === "approved");
   return (
-    <form className="stack" onSubmit={(event) => void handleSubmit(event)}>
+    <form
+      className="stack"
+      noValidate
+      onSubmit={(event) => void handleSubmit(event)}
+      ref={form}
+    >
+      {unsavedDialog}
       <PhotoField
         onChange={(next) => {
           change({ photo: next });
@@ -633,7 +770,12 @@ function EditForm({
         }}
         photo={photo}
       />
-      <FishFields fields={fields} onChange={change} species={species} />
+      <FishFields
+        errors={errors}
+        fields={fields}
+        onChange={change}
+        species={species}
+      />
       {/* A catch nobody else sees has no map area to choose from. */}
       {space && (
         <>

@@ -56,29 +56,51 @@ function readCatch(body, speciesIds) {
   const location = getText(body.location);
   const hasPosition = values.latitude !== null || values.longitude !== null;
 
+  // The field each one belongs to, so the form can show the message there.
   const checks = [
-    [values.name.length >= 1 && values.name.length <= 100, "Skriv navnet på fiskeren"],
-    [speciesIds.includes(values.speciesId), "Velg en art"],
     [
+      "name",
+      values.name.length >= 1 && values.name.length <= 100,
+      "Skriv navnet på fiskeren",
+    ],
+    ["speciesId", speciesIds.includes(values.speciesId), "Velg en art"],
+    [
+      "weight",
       values.weight !== null || values.length !== null,
       "Fyll inn vekt eller lengde",
     ],
     [
+      "weight",
       isWithin(values.weight, 0.001, MAX_WEIGHT),
       `Vekten må være et tall opp til ${MAX_WEIGHT} kg, for eksempel 5,8`,
     ],
     [
+      "length",
       isWithin(values.length, 1, MAX_LENGTH),
       `Lengden må være et tall opp til ${MAX_LENGTH} cm, for eksempel 84`,
     ],
-    [isDate(values.date) && values.date >= "1900-01-01", "Velg en dato"],
     [
+      "date",
+      isDate(values.date) && values.date >= "1900-01-01",
+      "Velg en dato",
+    ],
+    [
+      "date",
       !isDate(values.date) || values.date <= getToday(),
       "Datoen kan ikke være fram i tid",
     ],
-    [values.bait === null || BAITS.includes(values.bait), "Velg et agn"],
-    [(values.baitInfo ?? "").length <= 200, "Teksten om agnet er for lang"],
     [
+      "bait",
+      values.bait === null || BAITS.includes(values.bait),
+      "Velg et agn",
+    ],
+    [
+      "baitInfo",
+      (values.baitInfo ?? "").length <= 200,
+      "Teksten om agnet er for lang",
+    ],
+    [
+      "position",
       !hasPosition ||
         (values.latitude !== null &&
           values.longitude !== null &&
@@ -87,13 +109,21 @@ function readCatch(body, speciesIds) {
       "Stedet på kartet er ugyldig",
     ],
     [
+      "location",
       !hasPosition || ["exact", "hidden"].includes(location),
       "Velg om stedet skal vises eller skjules",
     ],
   ];
-  const errors = checks.filter(([isOk]) => !isOk).map(([, text]) => text);
+  const errors = checks
+    .filter(([, isOk]) => !isOk)
+    .map(([field, , text]) => [field, `${text}.`]);
   if (errors.length > 0) {
-    throw new AppError(400, "invalid_catch", `${errors.join(". ")}.`);
+    throw new AppError(
+      400,
+      "invalid_catch",
+      errors.map(([, text]) => text).join(" "),
+      Object.fromEntries(errors),
+    );
   }
   return { values, location: hasPosition ? location : "hidden" };
 }

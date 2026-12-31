@@ -5,6 +5,7 @@ import {
   type Area,
   type SpaceDetails,
 } from "../../api/spaces";
+import { useUnsavedChanges } from "../../components/UnsavedChanges";
 import {
   ErrorText,
   Field,
@@ -117,16 +118,17 @@ function SettingsForm({ start }: { start: StartValues }) {
     return { names: [...new Set([...start.common, ...chosen])], chosen };
   });
 
+  const values = { name, rules, area, species: species.chosen };
+  const current = JSON.stringify(values);
+  const [saved, setSaved] = useState(current);
+  const { unsavedDialog } = useUnsavedChanges(current !== saved);
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setIsSaved(false);
     void run(async () => {
-      await updateSettings(space.slug, {
-        name,
-        rules,
-        area,
-        species: species.chosen,
-      });
+      await updateSettings(space.slug, values);
+      setSaved(current);
       setIsSaved(true);
       reload();
       await refresh();
@@ -139,6 +141,7 @@ function SettingsForm({ start }: { start: StartValues }) {
       onChange={() => setIsSaved(false)}
       onSubmit={handleSubmit}
     >
+      {unsavedDialog}
       <Field
         hint="Adressen i QR-koden blir den samme, så skilt som henger oppe virker fortsatt."
         label="Navn på valdet"
