@@ -6,8 +6,8 @@ require("dotenv").config({ quiet: true });
 const bcrypt = require("bcrypt");
 
 const VALDS = [
-  { name: "kvaestad", river: "suldalslaagen", site: "kvaestad" },
-  { name: "Testvald", river: "Testelva", site: "testvald" },
+  { name: "kvaestad", river: "suldalslaagen", slug: "kvaestad" },
+  { name: "Testvald", river: "Testelva", slug: "testvald" },
 ];
 
 async function seed({ password = process.env.SEED_PASSWORD } = {}) {
@@ -18,6 +18,7 @@ async function seed({ password = process.env.SEED_PASSWORD } = {}) {
     throw new Error("Set SEED_PASSWORD to at least 12 characters.");
   }
   const db = require("../db");
+  const { createVald } = require("../services/spaceService");
   for (const model of [db.vald, db.users, db.pins, db.species]) {
     if ((await model.count()) > 0) {
       throw new Error("The database already has data.");
@@ -33,15 +34,22 @@ async function seed({ password = process.env.SEED_PASSWORD } = {}) {
   ]);
 
   for (const values of VALDS) {
-    const vald = await db.vald.create(values);
-    const [, member] = await db.users.bulkCreate(
+    const space = await createVald(values);
+    const [admin, member] = await db.users.bulkCreate(
       ["admin", "user"].map((role) => ({
-        username: `${values.site}-${role}`,
+        username: `${values.slug}-${role}`,
         fullName: `Test ${role}`,
-        email: `${values.site}-${role}@example.com`,
+        email: `${values.slug}-${role}@example.com`,
         password: hash,
         role,
-        valdId: vald.id,
+        valdId: space.valdId,
+      })),
+    );
+    await db.memberships.bulkCreate(
+      [admin, member].map((user) => ({
+        spaceId: space.id,
+        userId: user.id,
+        role: user === admin ? "admin" : "member",
       })),
     );
     const pin = {
@@ -56,7 +64,7 @@ async function seed({ password = process.env.SEED_PASSWORD } = {}) {
       published: true,
       userId: member.id,
       speciesId: laks.id,
-      valdId: vald.id,
+      valdId: space.valdId,
     };
     await db.pins.bulkCreate([
       pin,

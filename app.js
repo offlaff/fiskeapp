@@ -1,7 +1,6 @@
 require("dotenv").config();
 const express = require("express");
 const db = require("./db");
-const mysql = require("mysql2");
 const cors = require("cors");
 const app = express();
 const PORT = 3000;
@@ -10,7 +9,14 @@ const pinRoutes = require("./routes/pins");
 const authRoutes = require("./routes/users");
 var cookieParser = require("cookie-parser");
 const bcrypt = require("bcrypt");
-const { isAdmin, isAuth, getAuth } = require("./middleware/auth");
+const {
+  clearSessionCookie,
+  getToken,
+  isAdmin,
+  isAuth,
+} = require("./middleware/auth");
+const { endSession } = require("./services/sessionService");
+const { apiRoutes, sendApiError } = require("./routes/api");
 const PinService = require("./services/pinService");
 const { getValdFromParam } = require("./middleware/vald");
 const pinService = new PinService();
@@ -49,6 +55,7 @@ app.get("/healthz", async (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, "public")));
+app.use("/api/v1", apiRoutes);
 app.use("/s/:site/users", getValdFromParam, authRoutes);
 app.use("/s/:site/pins", getValdFromParam, pinRoutes);
 
@@ -60,16 +67,6 @@ const coords = {
   northeast: [process.env.NORTHEAST_LAT, process.env.NORTHEAST_LNG],
   southwest: [process.env.SOUTHWEST_LAT, process.env.SOUTHWEST_LNG],
 };
-
-// temporary fix, add index site later
-// app.get("/", getAuth, function (req, res, next) {
-//   res.render("index", {
-//     title: "Express",
-//     user: req.user,
-//     coords,
-//     site: req.params.site,
-//   });
-// });
 
 app.get("/", (req, res) => {
   res.redirect("/s/kvaestad");
@@ -89,10 +86,10 @@ app.get("/s/:site", getValdFromParam, async function (req, res, next) {
 
 app.get(
   "/s/:site/logout",
-  getAuth,
   getValdFromParam,
-  function (req, res, next) {
-    res.clearCookie("token");
+  async function (req, res, next) {
+    await endSession(getToken(req));
+    clearSessionCookie(res);
     res.render("logout", { title: "Express", user: req.user });
   },
 );
@@ -132,7 +129,7 @@ app.get(
     }
 
     const isOwner = pin.userId === req.user.id;
-    if (!isOwner && req.user.role !== "admin") {
+    if (!isOwner && !req.can("catches.correct")) {
       return res.status(403).send("Ingen tilgang");
     }
 
@@ -226,5 +223,15 @@ app.get("/s/:site/pin/:id", getValdFromParam, async function (req, res) {
     res.status(500).send("Serverfeil");
   }
 });
+
+// The new app. It is built into frontend/dist, see the Dockerfile.
+const frontend = path.join(__dirname, "frontend/dist");
+app.use("/assets", express.static(path.join(frontend, "assets")));
+app.get(["/app", "/app/*path"], (req, res) => {
+  res.set("Referrer-Policy", "no-referrer");
+  res.sendFile(path.join(frontend, "index.html"));
+});
+
+app.use("/api/v1", sendApiError);
 
 module.exports = app;

@@ -1,0 +1,198 @@
+import {
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
+import { getMessage } from "../api/client";
+
+export function useTitle(title: string) {
+  useEffect(() => {
+    document.title = `${title} – Der tok an!`;
+  }, [title]);
+}
+
+// Runs one action at a time, so a double tap does not send twice.
+export function useAction() {
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<void>) {
+    if (isBusy) return;
+    setIsBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (caught) {
+      setError(getMessage(caught));
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  return { isBusy, error, run };
+}
+
+// Loads when the page opens and again when reload() is called or key changes.
+export function useLoad<T>(
+  key: string,
+  load: (signal: AbortSignal) => Promise<T>,
+) {
+  const [state, setState] = useState<{
+    key: string;
+    data?: T;
+    error?: unknown;
+  }>({ key });
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal).then(
+      (data) => !controller.signal.aborted && setState({ key, data }),
+      (error: unknown) =>
+        !controller.signal.aborted && setState({ key, error }),
+    );
+    return () => controller.abort();
+    // load is a new function on every render. key says when it matters.
+  }, [key, count]);
+
+  // Never show one group's data under another group's address.
+  const current = state.key === key ? state : { key };
+  return {
+    data: current.data,
+    error: current.error,
+    reload: () => setCount((value) => value + 1),
+  };
+}
+
+export function Loading() {
+  return <p role="status">Laster…</p>;
+}
+
+export function ErrorText({ children }: { children: ReactNode }) {
+  return children ? (
+    <p className="errorText" role="alert">
+      {children}
+    </p>
+  ) : null;
+}
+
+export function LoadError({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="stack">
+      <ErrorText>{getMessage(error)}</ErrorText>
+      <button className="button secondary" onClick={onRetry} type="button">
+        Prøv igjen
+      </button>
+    </div>
+  );
+}
+
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  hint?: string;
+};
+
+export function Field({ label, hint, ...input }: FieldProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        id={id}
+        required
+        {...input}
+      />
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
+    </div>
+  );
+}
+
+type FormProps = {
+  submitLabel: string;
+  onSubmit: (values: Record<string, string>) => Promise<void>;
+  children: ReactNode;
+};
+
+export function Form({ submitLabel, onSubmit, children }: FormProps) {
+  const { isBusy, error, run } = useAction();
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = Object.fromEntries(
+      [...new FormData(event.currentTarget)].map(([key, value]) => [
+        key,
+        String(value),
+      ]),
+    );
+    void run(() => onSubmit(values));
+  }
+
+  return (
+    <form className="stack" onSubmit={handleSubmit}>
+      {children}
+      <ErrorText>{error}</ErrorText>
+      <button className="button" disabled={isBusy} type="submit">
+        {isBusy ? "Vent litt…" : submitLabel}
+      </button>
+    </form>
+  );
+}
+
+type ConfirmButtonProps = {
+  label: string;
+  question: string;
+  confirmLabel: string;
+  onConfirm: () => Promise<void>;
+};
+
+// Asks once more before something that is hard to take back.
+export function ConfirmButton(props: ConfirmButtonProps) {
+  const { label, question, confirmLabel, onConfirm } = props;
+  const [isAsking, setIsAsking] = useState(false);
+  const { isBusy, error, run } = useAction();
+
+  if (!isAsking) {
+    return (
+      <button
+        className="button danger"
+        onClick={() => setIsAsking(true)}
+        type="button"
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <div aria-label={label} className="panel stack" role="group">
+      <p>{question}</p>
+      <ErrorText>{error}</ErrorText>
+      <button
+        autoFocus
+        className="button danger"
+        disabled={isBusy}
+        onClick={() => void run(onConfirm)}
+        type="button"
+      >
+        {confirmLabel}
+      </button>
+      <button
+        className="button secondary"
+        disabled={isBusy}
+        onClick={() => setIsAsking(false)}
+        type="button"
+      >
+        Avbryt
+      </button>
+    </div>
+  );
+}

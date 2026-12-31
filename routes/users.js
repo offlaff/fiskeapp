@@ -1,34 +1,33 @@
+// Accounts on the /s/:site pages. The new app uses routes/api.js.
 var express = require("express");
 var router = express.Router();
-require("dotenv").config();
 const db = require("../db");
 const AuthService = require("../services/authService");
 const authService = new AuthService();
-const { isAuth } = require("../middleware/auth");
+const { isAuth, setSessionCookie } = require("../middleware/auth");
 const { loginLimiters, registerLimiter } = require("../middleware/rateLimit");
-
-// lagre på hvilken side en bruker blir laget på
-// bruk samme middleware og /s/:site/users
+const { createSession } = require("../services/sessionService");
+const { getRoleInVald } = require("../services/spaceService");
 
 router.post("/register", registerLimiter, async function (req, res) {
-  // satt await her så funka det nesten, bare får null verdi på valdId
   const response = await authService.validateRegistration(req.body);
   if (!response.success) {
     return res.status(400).json({ error: response.errors });
   }
+  const space = await db.spaces.findOne({
+    where: { valdId: req.valdId, status: "active" },
+  });
+  if (!space) {
+    return res.status(404).json({ error: "Fant ikke valdet." });
+  }
   try {
-    const token = await authService.registerUser({
-      ...req.body,
-      role: "user",
-      valdId: req.valdId,
-    });
-    return res.status(201).json({
-      message: "User registered successfully",
-      token,
-    });
+    await authService.registerUser({ ...req.body, space });
+    return res.status(201).json({ message: "User registered successfully" });
   } catch (err) {
-    if (err.message === "Validation error") {
-      return res.status(400).json({ error: err.message });
+    if (err.name === "SequelizeUniqueConstraintError") {
+      return res
+        .status(400)
+        .json({ error: "Brukernavnet eller e-posten er allerede i bruk" });
     }
     console.error("Registration failed:", err.message);
     return res.status(500).json({ error: "Internal server error" });
@@ -36,27 +35,21 @@ router.post("/register", registerLimiter, async function (req, res) {
 });
 
 router.post("/login", loginLimiters, async (req, res) => {
-  const { username, password } = req.body;
+  const { username, password } = req.body ?? {};
 
   try {
-    const response = await authService.loginUser({
-      username,
-      password,
-      valdId: req.valdId,
-    });
-    if (response.error) {
-      return res.status(401).json({ error: response.error });
-    } else {
-      res.cookie("token", response, {
-        httpOnly: true,
-        sameSite: "strict",
-        secure: process.env.NODE_ENV === "production",
-        maxAge: 60 * 60 * 1000,
-      });
-      return res.status(200).json({
-        message: "Login successful",
+    const user = await authService.checkLogin(username, password);
+    if (!user) {
+      return res.status(401).json({ error: "Feil e-post eller passord" });
+    }
+    if (!(await getRoleInVald(user.id, req.valdId))) {
+      return res.status(403).json({
+        error:
+          `Kontoen din er ikke medlem her ennå. Åpne /app/sted/${req.vald.site} på dette nettstedet for å bli med.`,
       });
     }
+    setSessionCookie(res, await createSession(user.id));
+    return res.status(200).json({ message: "Login successful" });
   } catch (err) {
     console.error("Error logging in:", err.message);
     return res.status(500).json({ error: "Server error" });
@@ -67,10 +60,13 @@ router.get("/me", isAuth, async (req, res) => {
   const user = req.user;
   return res.status(200).json({
     fullName: user.fullName,
-    username: user.username,
+    // Accounts made in the new app have no username, and these pages take a
+    // missing one to mean logged out.
+    username: user.username || user.email,
     email: user.email,
     phone: user.phone,
-    role: user.role,
+    // These pages only tell those who approve catches from everyone else.
+    role: req.can("catches.approve") ? "admin" : "user",
   });
 });
 

@@ -63,11 +63,53 @@ test("an existing database keeps its tables and data", async () => {
   await migrate({ log: (message) => messages.push(message) });
   await migrate({ log: (message) => messages.push(message) });
   assert.match(messages[0], /left unchanged/);
-  assert.match(messages[1], /up to date/);
+  assert.match(messages.at(-1), /up to date/);
 
   assert.equal(await db.pins.count(), pins);
   await connection.query("DROP TABLE schema_migrations");
   assert.deepEqual(await readSchema(connection), schema);
+});
+
+test("valds and users from before memberships are copied", async () => {
+  await require("../migrations/0001-baseline").up(connection);
+  await connection.query(
+    `INSERT INTO valds (id, name, river, site, createdAt, updatedAt)
+    VALUES (1, 'A', 'x', 'a', NOW(), NOW()), (2, 'B', 'x', 'b', NOW(), NOW())`,
+  );
+  await connection.query(
+    `INSERT INTO users (id, username, role, valdId, createdAt, updatedAt)
+    VALUES (1, 'admin', 'admin', 1, NOW(), NOW()),
+      (2, 'user', 'user', 1, NOW(), NOW()),
+      (3, 'other', NULL, 2, NOW(), NOW()),
+      (4, 'nowhere', 'admin', NULL, NOW(), NOW())`,
+  );
+  const [users] = await connection.query("SELECT * FROM users");
+  await migrate(quiet);
+  // Running the copy again, as after an interruption, adds nothing.
+  await require("../migrations/0002-account-status").up(connection);
+  await require("../migrations/0003-account-tables").up(connection);
+  const note = await require("../migrations/0004-copy-valds-and-members").up(
+    connection,
+  );
+  assert.equal(note, "copied 0 valds and 0 members");
+
+  const [members] = await connection.query(
+    `SELECT userId, slug, type, joinPolicy, role, memberships.status
+    FROM memberships JOIN spaces ON spaces.id = spaceId ORDER BY userId`,
+  );
+  assert.deepEqual(
+    members.map((row) => Object.values(row).join(" ")),
+    [
+      "1 a vald open admin active",
+      "2 a vald open member active",
+      "3 b vald open member active",
+    ],
+  );
+  const [after] = await connection.query("SELECT * FROM users");
+  assert.deepEqual(
+    after,
+    users.map((user) => ({ ...user, emailVerifiedAt: null, status: "active" })),
+  );
 });
 
 test("a database that does not match is refused, and not marked as done", async () => {
@@ -160,7 +202,14 @@ test("a backup can be restored with every row and photo", async () => {
   const restored = await connect(TARGET);
   try {
     assert.deepEqual(await readSchema(restored), await readSchema(connection));
-    for (const table of ["valds", "species", "users", "pins"]) {
+    for (const table of [
+      "valds",
+      "species",
+      "users",
+      "pins",
+      "spaces",
+      "memberships",
+    ]) {
       const [before] = await connection.query("SELECT * FROM ??", [table]);
       const [afterwards] = await restored.query("SELECT * FROM ??", [table]);
       assert.deepEqual(afterwards, before);

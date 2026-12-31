@@ -100,7 +100,7 @@ router.delete("/:id", isAuth, async function (req, res, next) {
   }
 
   const isOwner = pin.userId === req.user.id;
-  if (!isOwner && req.user.role !== "admin") {
+  if (!isOwner && !req.can("catches.deleteOthers")) {
     return res.status(403).json({ error: "Unauthorized" });
   }
 
@@ -147,8 +147,7 @@ router.patch(
   handleImageUpload,
   async function (req, res) {
     try {
-      const user = await db.users.findByPk(req.user.id);
-      const isAdmin = user.role === "admin";
+      const canApprove = req.can("catches.approve");
 
       const pin = await db.pins.findOne({
         where: { id: req.params.id, valdId: req.valdId },
@@ -158,7 +157,7 @@ router.patch(
       }
 
       const isOwner = pin.userId === req.user.id;
-      if (!isOwner && !isAdmin) {
+      if (!isOwner && !req.can("catches.correct")) {
         return res.status(403).json({ message: "unauthorized" });
       }
 
@@ -187,9 +186,9 @@ router.patch(
         return;
       }
 
-      // Only an admin decides what is published. When the owner changes a
+      // Only those who approve decide what is published. When the owner changes a
       // catch, it goes back to the approval queue.
-      const published = isAdmin
+      const published = canApprove
         ? rawPin.published === undefined
           ? pin.published
           : rawPin.published === "true"

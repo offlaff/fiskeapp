@@ -16,7 +16,15 @@ module.exports = (sequelize, DataTypes) => {
       },
       password: DataTypes.STRING,
       phone: DataTypes.STRING,
+      // From before memberships. Kept up to date for the previous version of
+      // the app, never used to decide access. See services/spaceService.js.
       role: DataTypes.ENUM("admin", "user"),
+      emailVerifiedAt: DataTypes.DATE,
+      status: {
+        type: DataTypes.ENUM("active", "suspended"),
+        allowNull: false,
+        defaultValue: "active",
+      },
     },
     { timestamps: true }
   );

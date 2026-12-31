@@ -9,6 +9,8 @@ const CHECKS = [
   ["the map page opens", "/s/kvaestad", 200, /<html/i],
   ["the login page opens", "/s/kvaestad/login", 200, /password/i],
   ["the catch list is served", "/s/kvaestad/pins", 200, /^\[/],
+  ["the new app opens", "/app/logg-inn", 200, /id="root"/],
+  ["the new app's data is closed", "/api/v1/me", 401],
   ["the approval queue is closed", "/s/kvaestad/pins/unpublished", 401],
   ["an unknown vald is refused", "/s/does-not-exist", 404],
 ];

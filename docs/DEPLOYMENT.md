@@ -24,7 +24,7 @@ A failing test stops both sites from being updated. A failing migration or healt
 
 ## Database changes
 
-Add a file to `migrations/` with the next number, such as `0002-memberships.js`:
+Add a file to `migrations/` with the next number, such as `0005-catches.js`:
 
 ```js
 module.exports = {
@@ -58,8 +58,21 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
 
 1. Turn off automatic deployment for `fiskeapp` in the Fly dashboard, before anything is merged to `main`.
 2. Take a backup and test the restore.
-3. Run `npm run db:status` with the production settings, or on a restored copy. It should print `Waiting: 0001-baseline.js` and no error.
-4. Merge, and press "Run workflow". The only database change is a new table, `schema_migrations`.
+3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0004` as waiting, and no error.
+4. Run `npm run db:migrate` on the restored copy, and compare the number of valds and members it reports with the site.
+5. Set the address used in e-mail links: `fly secrets set --app fiskeapp --stage APP_URL=https://dertokan.no`.
+6. Merge, and press "Run workflow".
+7. Name the owner of each vald, with the production settings: `npm run vald:setup -- --slug kvaestad --owner ...`. Existing admins stay admins, but only an owner can choose new ones.
+
+What this release changes:
+
+- `0001` adds the table `schema_migrations`. `0002` adds two columns to `users`. `0003` adds the tables for groups, members, invitations and sessions. `0004` copies valds and their users into them. Nothing is removed.
+- **The version running before this release must be one that does not change tables at start.** Older ones remove the new columns.
+- Everyone must log in again.
+- `JWT_SECRET` is no longer used. Keep it until you are sure you will not go back.
+- Going back works, but the earlier version does not see groups, and changes to roles made there are not copied to the new tables.
+
+**E-mail is not connected yet.** Until a service is chosen and added in `services/mailer.js`, nobody in production can verify an address or reset a password. People can register, log in and join one vald or group, but not create groups or be given a higher role.
 
 ## Set up staging
 
@@ -73,7 +86,7 @@ This costs money at Fly, and possibly at the database host.
    fly apps create fiskeapp-staging
    fly secrets set --app fiskeapp-staging --stage \
      DB=fiskeapp_staging DB_HOST=... DB_PORT=... DB_USERNAME=... DB_PASSWORD=... \
-     JWT_SECRET=... CLOUDINARY_URL=... \
+     APP_URL=https://fiskeapp-staging.fly.dev CLOUDINARY_URL=... \
      CENTER_LAT=... CENTER_LNG=... NORTHEAST_LAT=... NORTHEAST_LNG=... \
      SOUTHWEST_LAT=... SOUTHWEST_LNG=...
    fly deploy --config fly.staging.toml

@@ -1,91 +1,99 @@
-var express = require("express");
-const db = require("../db");
-require("dotenv").config();
 const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
-const { Op } = require("sequelize");
+const db = require("../db");
+const { addMember, addMissingMembership } = require("./spaceService");
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_PASSWORD_BYTES = 72; // bcrypt ignores the rest
+// Compared when the account does not exist, so the answer takes as long.
+const NO_PASSWORD = bcrypt.hashSync("no such account", 10);
+
+const isText = (value, min) =>
+  typeof value === "string" && value.trim().length >= min && value.length <= 255;
+
+function getPasswordError(password) {
+  if (typeof password !== "string" || password.length < 8) {
+    return "Passordet må være 8 eller mer karakterer";
+  }
+  if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+    return "Passordet er for langt";
+  }
+  return null;
+}
+
+function hashPassword(password) {
+  return bcrypt.hash(password, 10);
+}
 
 class AuthService {
-  constructor() {}
-
-  async validateRegistration(user) {
+  // Accounts made in the new app have no username.
+  async validateRegistration(user, { needsUsername = true } = {}) {
+    const { fullName, username, email, password } = user ?? {};
     const errors = [];
-    if (!user.fullName || user.fullName.length < 2) {
+    if (!isText(fullName, 2)) {
       errors.push("Navn må være lenger enn to karakterer");
     }
-    if (!user.username || user.username.length < 3) {
-      errors.push("Brukernavn må være lenger enn 3 karakterer");
+    if (needsUsername) {
+      if (!isText(username, 3)) {
+        errors.push("Brukernavn må være lenger enn 3 karakterer");
+      } else if (username.includes("@")) {
+        errors.push("Brukernavnet kan ikke inneholde @");
+      }
     }
-    const emailRegex = /^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$/g;
-    if (!user.email || !emailRegex.test(user.email)) {
+    if (!isText(email, 5) || !EMAIL.test(email.trim())) {
       errors.push("E-posten er ikke gyldig");
-    }
-    const existingEmail = await db.users.findOne({
-      where: { email: user.email },
-    });
-
-    if (existingEmail) {
+    } else if (await db.users.findOne({ where: { email: email.trim() } })) {
       errors.push("E-post er allerede i bruk");
     }
-    if (!user.password || user.password.length < 8) {
-      errors.push("Passordet må være 8 eller mer karakterer");
+    const passwordError = getPasswordError(password);
+    if (passwordError) {
+      errors.push(passwordError);
     }
-
     return { success: errors.length === 0, errors };
   }
-  createToken(user) {
-    const token = jwt.sign(
-      { id: user.id, username: user.username, valdId: user.valdId },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" },
-    );
 
-    return token;
-  }
-  async registerUser(user) {
-    const { password, fullName, username, phone, role, email, valdId } = user;
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = await db.users.create({
-      username: username,
-      password: hashedPassword,
-      fullName: fullName,
-      phone: phone,
-      role: role,
-      email: email,
-      valdId: valdId,
-    });
-    const token = this.createToken(newUser);
-
-    return token;
-  }
-
-  async loginUser(options) {
-    const { username, password, valdId } = options;
-    try {
-      const user = await db.users.findOne({
-        where: {
-          [Op.or]: [{ username: username }, { email: username }],
-          valdId,
+  // Creates the account and, when given, the first membership with it.
+  async registerUser({ space, ...values }) {
+    const password = await hashPassword(values.password);
+    return db.sequelize.transaction(async (transaction) => {
+      const user = await db.users.create(
+        {
+          fullName: values.fullName.trim(),
+          username: values.username?.trim(),
+          email: values.email.trim(),
+          phone: isText(values.phone, 1) ? values.phone : undefined,
+          password,
+          role: "user",
         },
-      });
-
-      if (!user) {
-        return { error: "Feil e-post eller passord" };
+        { transaction },
+      );
+      if (space) {
+        await addMember(user, space, { transaction });
       }
+      return user;
+    });
+  }
 
-      const isMatch = await bcrypt.compare(password, user.password);
-      if (!isMatch) {
-        return { error: "Feil e-post eller passord" };
-      }
-
-      const token = this.createToken(user);
-
-      return token;
-    } catch (err) {
-      console.error("Error logging in:", err.message);
-      return { error: "Server error" };
+  // Returns the user, or null if the details are wrong.
+  async checkLogin(identifier, password) {
+    if (typeof identifier !== "string" || typeof password !== "string") {
+      return null;
     }
+    const name = identifier.trim();
+    // An e-mail address wins over a username that looks like one.
+    const user =
+      (name.includes("@") &&
+        (await db.users.findOne({ where: { email: name } }))) ||
+      (await db.users.findOne({ where: { username: name } }));
+    const isMatch = await bcrypt.compare(
+      password,
+      user?.password ?? NO_PASSWORD,
+    );
+    if (!user || !isMatch || user.status !== "active") {
+      return null;
+    }
+    await addMissingMembership(user);
+    return user;
   }
 }
 
-module.exports = AuthService;
+module.exports = Object.assign(AuthService, { getPasswordError, hashPassword });

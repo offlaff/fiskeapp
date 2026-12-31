@@ -80,8 +80,13 @@ test("login accepts the e-mail address, and refuses wrong details", async () => 
 });
 
 test("an account at one vald cannot log in at another", async () => {
-  assert.equal((await login("testvald", "kvaestad-user")).status, 401);
-  assert.equal((await login("testvald", "kvaestad-admin")).status, 401);
+  for (const username of ["kvaestad-user", "kvaestad-admin"]) {
+    const response = await login("testvald", username);
+    assert.equal(response.status, 403);
+    assert.deepEqual(response.headers.getSetCookie(), []);
+    assert.match((await response.json()).error, /ikke medlem her/);
+    assert.equal((await login("testvald", username, "wrong")).status, 401);
+  }
 });
 
 test("registration cannot choose its own role or vald", async () => {
@@ -102,6 +107,14 @@ test("registration cannot choose its own role or vald", async () => {
   assert.equal(saved.role, "user");
   assert.equal(saved.valdId, 1);
   assert.notEqual(saved.password, PASSWORD);
+  const members = await app.db.memberships.findAll({
+    where: { userId: saved.id },
+    include: app.db.spaces,
+  });
+  assert.deepEqual(
+    members.map(({ role, status, space }) => [role, status, space.slug]),
+    [["member", "active", "kvaestad"]],
+  );
 
   const again = await request(url, { method: "POST", json: user });
   assert.equal(again.status, 400);
@@ -191,14 +204,34 @@ test("only the owner or an admin can delete a catch", async () => {
 });
 
 test("a changed or expired login is refused", async () => {
-  const [header, body] = cookies["kvaestad-admin"].split("=")[1].split(".");
-  cookies.forged = `token=${header}.${body}.wrong`;
-  const { sign } = require("jsonwebtoken");
-  cookies.expired = `token=${sign({ id: 1 }, process.env.JWT_SECRET, { expiresIn: -1 })}`;
+  const [cookie] = (
+    await login("kvaestad", "kvaestad-admin")
+  ).headers.getSetCookie();
+  cookies.forged = `${cookies["kvaestad-admin"]}x`;
+  cookies.expired = cookie.split(";")[0];
+  const { hashToken } = require("../services/tokens");
+  await app.db.sessions.update(
+    { expiresAt: new Date(Date.now() - 1000) },
+    { where: { tokenHash: hashToken(cookies.expired.split("=")[1]) } },
+  );
   for (const as of ["forged", "expired"]) {
     const response = await request("/s/kvaestad/pins/unpublished", { as });
     assert.equal(response.status, 403);
   }
+});
+
+test("logging out ends the login on the server too", async () => {
+  const [cookie] = (
+    await login("kvaestad", "kvaestad-user")
+  ).headers.getSetCookie();
+  cookies.old = cookie.split(";")[0];
+  const me = "/s/kvaestad/users/me";
+  assert.equal((await request(me, { as: "old" })).status, 200);
+  assert.equal(
+    (await request("/s/kvaestad/logout", { as: "old" })).status,
+    200,
+  );
+  assert.equal((await request(me, { as: "old" })).status, 403);
 });
 
 test("the smoke test passes, and fails when the database is wrong", async () => {
