@@ -99,19 +99,38 @@ export function LoadError({
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string;
+  error?: string;
 };
 
-export function Field({ label, hint, ...input }: FieldProps) {
+// The same id for a message everywhere, so a field can point to it.
+export function FieldError({ id, children }: { id: string; children?: string }) {
+  return children ? (
+    <p className="errorText" id={`${id}-error`}>
+      {children}
+    </p>
+  ) : null;
+}
+
+// What an input or select needs to be read out with its message.
+export const getErrorProps = (id: string, error?: string, hint?: string) => ({
+  "aria-describedby":
+    [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ") ||
+    undefined,
+  "aria-invalid": error ? true : undefined,
+});
+
+export function Field({ label, hint, error, ...input }: FieldProps) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <input
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        {...getErrorProps(id, error, hint)}
         id={id}
         required
         {...input}
       />
+      <FieldError id={id}>{error}</FieldError>
       {hint && <small id={`${id}-hint`}>{hint}</small>}
     </div>
   );

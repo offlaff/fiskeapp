@@ -297,6 +297,38 @@
   font-weight: 500;
 }
 
+.app :is(input, select)[aria-invalid] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.app .badge {
+  background: var(--danger);
+  border-radius: 99px;
+  color: #fff;
+  display: inline-block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  margin-left: 0.25rem;
+  min-width: 1.25rem;
+  padding: 0 0.375rem;
+  text-align: center;
+}
+
+.app .dialog {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.125rem;
+  color: var(--ink);
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+}
+
+.app .dialog::backdrop {
+  background: rgb(20 33 15 / 55%);
+}
+
 .app textarea {
   line-height: 1.45;
   padding: 0.625rem 0.75rem;

@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "./App";
 import "./styles.css";
 import "leaflet/dist/leaflet.css";
@@ -11,10 +11,12 @@ if (!rootElement) {
   throw new Error("The root element is missing from index.html");
 }
 
+// This kind of router can ask before someone leaves an unsaved form. The routes
+// themselves are in App.
+const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+
 createRoot(rootElement).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <RouterProvider router={router} />
   </StrictMode>,
 );

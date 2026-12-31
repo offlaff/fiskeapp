@@ -7,10 +7,12 @@ import {
   type CatchList,
 } from "../../api/sharedCatches";
 import { LoadError, Loading, useLoad, useTitle } from "../../components/ui";
+import { useSession } from "../account/session";
 import { useSpace } from "../spaces/SpacePages";
 import { formatDate } from "../spaces/text";
 import { CatchItem } from "./CatchItem";
 import { CatchesMap } from "./maps";
+import { UnsentList, useUnsent } from "./UnsentCatches";
 import { BAIT_NAMES, getSmallPhoto, getSummary, getTitle } from "./text";
 
 const FILTERS = ["search", "year", "speciesId", "bait"];
@@ -217,20 +219,50 @@ export function SpaceCatchesPage() {
 export function OwnCatchesPage() {
   useTitle("Mine fangster");
   const { data, error, reload } = useLoad("own", getOwnCatches);
+  const { items, sentCount } = useUnsent();
+  const { refresh } = useSession();
+
+  // Something may have been sent back since the app was opened.
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    if (sentCount > 0) reload();
+  }, [sentCount]);
+
+  const returned =
+    data?.filter((item) => item.status === "returned" && item.can.edit) ?? [];
+  const rest = data?.filter((item) => !returned.includes(item)) ?? [];
   return (
     <main className="stack">
       <h1>Mine fangster</h1>
+      <UnsentList />
+      {returned.length > 0 && (
+        <section className="stack">
+          <h2>Må rettes</h2>
+          {returned.map((item) => (
+            <CatchItem item={item} key={item.id} showSpace />
+          ))}
+        </section>
+      )}
       {error ? (
         <LoadError error={error} onRetry={reload} />
       ) : !data ? (
         <Loading />
-      ) : data.length === 0 ? (
+      ) : data.length === 0 && items.length === 0 ? (
         <p>
           Her samles fangstene du registrerer, uansett hvilken gruppe eller
           hvilket vald de er i.
         </p>
       ) : (
-        data.map((item) => <CatchItem item={item} key={item.id} showSpace />)
+        <>
+          {rest.length > 0 && items.length + returned.length > 0 && (
+            <h2>Alle andre</h2>
+          )}
+          {rest.map((item) => (
+            <CatchItem item={item} key={item.id} showSpace />
+          ))}
+        </>
       )}
     </main>
   );

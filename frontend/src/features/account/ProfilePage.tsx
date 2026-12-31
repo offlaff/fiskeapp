@@ -1,8 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
-import { ErrorText, Field, Form, useAction, useTitle } from "../../components/ui";
+import {
+  ConfirmButton,
+  ErrorText,
+  Field,
+  Form,
+  useAction,
+  useTitle,
+} from "../../components/ui";
 import { clearDraft } from "../catches/draft";
+import { clearUnsent } from "../catches/unsent";
+import { useUnsent } from "../catches/UnsentCatches";
 import { useSession, useUser } from "./session";
 
 export function VerifyNotice() {
@@ -45,6 +54,15 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const [isChanged, setIsChanged] = useState(false);
   const { isBusy, error, run } = useAction();
+  const { items } = useUnsent();
+
+  async function logOut() {
+    await api("POST", "/auth/logout");
+    clearDraft();
+    clearUnsent(user.id);
+    await navigate("/app/logg-inn", { replace: true });
+    setUser(null);
+  }
 
   return (
     <main className="stack">
@@ -83,21 +101,23 @@ export function ProfilePage() {
         )}
       </section>
       <ErrorText>{error}</ErrorText>
-      <button
-        className="button secondary"
-        disabled={isBusy}
-        onClick={() =>
-          void run(async () => {
-            await api("POST", "/auth/logout");
-            clearDraft();
-            await navigate("/app/logg-inn", { replace: true });
-            setUser(null);
-          })
-        }
-        type="button"
-      >
-        Logg ut
-      </button>
+      {items.length > 0 ? (
+        <ConfirmButton
+          confirmLabel="Ja, slett og logg ut"
+          label="Logg ut"
+          onConfirm={logOut}
+          question={`Du har ${items.length === 1 ? "en fangst" : `${items.length} fangster`} som ikke er sendt. Logger du ut nå, blir ${items.length === 1 ? "den" : "de"} slettet fra telefonen.`}
+        />
+      ) : (
+        <button
+          className="button secondary"
+          disabled={isBusy}
+          onClick={() => void run(logOut)}
+          type="button"
+        >
+          Logg ut
+        </button>
+      )}
     </main>
   );
 }

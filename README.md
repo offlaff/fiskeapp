@@ -24,7 +24,7 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
 - Catches shared in a group or a vald, with approval where the vald wants it
 - A choice between showing the exact position and hiding it
 - Photos without location data, shown only to those who may see the catch
-- Unsent catches kept on the phone until there is coverage
+- Unsent catches kept on the phone, shown on every page and sent when there is coverage and the app is open
 - A season overview with number of fish, weight and releases by year and species
 - Tools for the vald's admins: download the catch list for Excel, and change the name, map area, species and fishing rules
 - Member, moderator, admin and owner roles, separate in each group and vald

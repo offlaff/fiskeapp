@@ -3,7 +3,7 @@
   white-space: nowrap;
 }
 
-.app .content .visuallyHidden {
+.app :is(.content, .mainNav) .visuallyHidden {
   clip-path: inset(50%);
   height: 1px;
   min-height: 0;
@@ -28,6 +28,42 @@
   display: grid;
   gap: 0.75rem;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.app .fieldNote {
+  color: var(--quiet);
+  margin-bottom: -0.5rem;
+}
+
+/* Above every page, until the catch is sent. */
+.app .unsentNotice {
+  align-items: center;
+  background: #fbe6bf;
+  border-bottom: 1px solid #e6c88a;
+  color: #5a3900;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+}
+
+.app .unsentNotice .grow {
+  flex: 1 1 14rem;
+}
+
+.app .unsentNotice .button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+}
+
+.app .unsentNotice.isSent {
+  background: var(--selected);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.app .catchPhoto.unsentPhoto {
+  max-height: 12rem;
 }
 
 /* isolation keeps the map's own layers under the menu. */

@@ -43,6 +43,9 @@ export function CatchItem({
           <strong>{getTitle(item)}</strong>
           <span>{getSummary(item)}</span>
           {showSpace && <span>{item.space?.name ?? "Bare du ser den"}</span>}
+          {item.status === "returned" && item.reviewNote && (
+            <span className="status">{item.reviewNote}</span>
+          )}
         </span>
         <span className="catchAside">
           {item.weight !== null && item.length !== null && (

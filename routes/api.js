@@ -53,6 +53,7 @@ async function describeUser(user) {
     name: user.fullName,
     email: user.email,
     emailVerified: Boolean(user.emailVerifiedAt),
+    returnedCount: await catches.countReturned(user),
     spaces: await spaces.listSpaces(user),
   };
 }
@@ -329,7 +330,13 @@ function sendApiError(error, req, res, next) {
   if (error instanceof AppError) {
     return res
       .status(error.status)
-      .json({ error: { code: error.code, message: error.message } });
+      .json({
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.fields && { fields: error.fields }),
+        },
+      });
   }
   if (error.name === "SequelizeUniqueConstraintError") {
     return res.status(409).json({

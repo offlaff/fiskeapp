@@ -27,6 +27,7 @@ import {
   WaitingPage,
 } from "./catches/CatchListPages";
 import { CatchPage } from "./catches/CatchPage";
+import { UnsentNotice, UnsentProvider } from "./catches/UnsentCatches";
 import { ProfilePage } from "./account/ProfilePage";
 import { SessionProvider, useSession } from "./account/session";
 import { InvitationPage } from "./spaces/InvitationPage";
@@ -57,40 +58,52 @@ function RequireLogin() {
   if (!user) {
     return <Navigate replace state={{ from: location }} to="/app/logg-inn" />;
   }
+  const { returnedCount } = user;
   // A group's own pages belong under the first item too.
   const isInSpaces = /^\/app(\/(sted|ny-gruppe).*)?\/?$/.test(location.pathname);
   const slug = location.pathname.match(/^\/app\/sted\/([^/]+)/)?.[1];
   return (
-    <div className="shell">
-      <nav aria-label="Hovedmeny" className="mainNav">
-        <Link
-          aria-current={isInSpaces ? "page" : undefined}
-          className={isInSpaces ? "active" : undefined}
-          to="/app"
-        >
-          <Icon name="groups" />
-          Grupper og vald
-        </Link>
-        <NavLink
-          className={({ isActive }) => (isActive ? "active" : "primary")}
-          to={slug ? `/app/ny-fangst?sted=${slug}` : "/app/ny-fangst"}
-        >
-          <Icon name="plus" />
-          Registrer
-        </NavLink>
-        <NavLink to="/app/fangster">
-          <Icon name="fish" />
-          Mine fangster
-        </NavLink>
-        <NavLink to="/app/meg">
-          <Icon name="me" />
-          Meg
-        </NavLink>
-      </nav>
-      <div className="content">
-        <Outlet />
+    <UnsentProvider key={user.id}>
+      <div className="shell">
+        <nav aria-label="Hovedmeny" className="mainNav">
+          <Link
+            aria-current={isInSpaces ? "page" : undefined}
+            className={isInSpaces ? "active" : undefined}
+            to="/app"
+          >
+            <Icon name="groups" />
+            Grupper og vald
+          </Link>
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "primary")}
+            to={slug ? `/app/ny-fangst?sted=${slug}` : "/app/ny-fangst"}
+          >
+            <Icon name="plus" />
+            Registrer
+          </NavLink>
+          <NavLink to="/app/fangster">
+            <Icon name="fish" />
+            <span>
+              Mine fangster
+              {returnedCount > 0 && (
+                <span className="badge">
+                  {returnedCount}
+                  <span className="visuallyHidden"> må rettes</span>
+                </span>
+              )}
+            </span>
+          </NavLink>
+          <NavLink to="/app/meg">
+            <Icon name="me" />
+            Meg
+          </NavLink>
+        </nav>
+        <div className="content">
+          <UnsentNotice />
+          <Outlet />
+        </div>
       </div>
-    </div>
+    </UnsentProvider>
   );
 }
 

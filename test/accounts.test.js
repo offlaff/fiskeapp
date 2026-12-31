@@ -137,6 +137,7 @@ test("register, verify the e-mail and log in on another device", async () => {
     name: "Ny Person",
     email: body.email,
     emailVerified: false,
+    returnedCount: 0,
     spaces: [],
   });
   const token = await waitForMail();

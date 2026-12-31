@@ -1,11 +1,19 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  // For a form: what is wrong with each field.
+  readonly fields: Record<string, string>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields: Record<string, string> = {},
+  ) {
     super(message);
     this.status = status;
     this.code = code;
+    this.fields = fields;
   }
 }
 
@@ -41,12 +49,20 @@ async function send(
 
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => null);
-    const error = (data as { error?: { code: string; message: string } } | null)
-      ?.error;
+    const error = (
+      data as {
+        error?: {
+          code: string;
+          message: string;
+          fields?: Record<string, string>;
+        };
+      } | null
+    )?.error;
     throw new ApiError(
       response.status,
       error?.code ?? "unknown",
       error?.message ?? "Noe gikk galt. Prøv igjen.",
+      error?.fields,
     );
   }
   return response;

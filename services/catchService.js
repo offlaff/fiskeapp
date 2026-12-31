@@ -293,6 +293,27 @@ async function listOwnCatches(user) {
   );
 }
 
+// Catches sent back to this person that they can still correct. They cannot in a
+// place they have left.
+async function countReturned(user) {
+  const memberships = await db.memberships.findAll({
+    where: { userId: user.id, status: "active" },
+    include: { model: db.spaces, where: { status: "active" }, attributes: [] },
+    attributes: ["spaceId"],
+  });
+  return db.pins.count({
+    where: { userId: user.id },
+    include: {
+      model: db.catchShares,
+      as: "share",
+      where: {
+        status: "returned",
+        spaceId: memberships.map((row) => row.spaceId),
+      },
+    },
+  });
+}
+
 async function listWaiting(user, slug) {
   const { space, role } = await requireAccess(user, slug, "catches.approve");
   await addMissingShares(space);
@@ -577,6 +598,7 @@ async function getPhoto(user, id, isSmall) {
 module.exports = {
   DETAILS,
   SHARE,
+  countReturned,
   createCatch,
   deleteCatch,
   describeCatch,
