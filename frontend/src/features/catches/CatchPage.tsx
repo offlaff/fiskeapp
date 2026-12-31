@@ -43,7 +43,7 @@ function getLocationText(item: SharedCatch) {
 function Facts({ item }: { item: SharedCatch }) {
   const bait = item.bait && BAIT_NAMES[item.bait];
   const facts: Array<[string, string | null | false]> = [
-    ["Fisker", item.name],
+    ["Fisker", item.name ?? "Ikke oppgitt"],
     ["Dato", formatDate(item.date)],
     ["Lengde", item.length !== null && formatLength(item.length)],
     ["Agn", [bait, item.baitInfo].filter(Boolean).join(", ")],
@@ -207,7 +207,7 @@ export function CatchPage() {
       </Link>
       {item.photo && (
         <img
-          alt={`${item.speciesName ?? "Fisk"} registrert av ${item.name}`}
+          alt={`${item.speciesName ?? "Fisk"}${item.name ? ` registrert av ${item.name}` : ""}`}
           className="catchPhoto"
           src={item.photo}
         />

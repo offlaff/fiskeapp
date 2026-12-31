@@ -332,7 +332,9 @@ async function listWaiting(user, slug) {
 async function readInput(body, space, pin) {
   const species = await (space ? listSpecies(space) : listCommonSpecies());
   const ids = species.map((row) => row.id);
-  return readCatch(body, pin?.speciesId ? [...ids, pin.speciesId] : ids);
+  return readCatch(body, pin?.speciesId ? [...ids, pin.speciesId] : ids, {
+    needsName: pin?.name !== null,
+  });
 }
 
 // A photo is saved before the catch, because it is slow. If the catch then

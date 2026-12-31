@@ -12,6 +12,14 @@ export function saveLastSpace(userId: number, slug: string) {
   }
 }
 
+export function clearLastSpace() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage is switched off, so there is nothing to clear.
+  }
+}
+
 function loadLastSpace(userId: number) {
   try {
     const last = JSON.parse(localStorage.getItem(KEY) ?? "null") as {

@@ -686,7 +686,7 @@ function NewCatchForm({ unsentId }: { unsentId: string }) {
 function getFields(item: SharedCatch): CatchFields {
   return {
     slug: item.space?.slug ?? "",
-    name: item.name,
+    name: item.name ?? "",
     speciesId: String(item.speciesId ?? ""),
     weight: toField(item.weight),
     length: toField(item.length),
@@ -734,7 +734,10 @@ function EditForm({
     if (isBusy) return;
     setError(null);
     // An old catch may be in no group or vald.
-    const { slug: _slug, ...mistakes } = checkFields(fields);
+    const { slug: _slug, ...mistakes } = checkFields(
+      fields,
+      item.name !== null,
+    );
     if (show(mistakes)) return;
     setIsBusy(true);
     try {

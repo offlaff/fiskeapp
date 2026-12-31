@@ -86,6 +86,14 @@ export async function apiFile(...request: Parameters<typeof send>) {
   }
 }
 
+export function saveFile(file: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
 export function getMessage(error: unknown) {
   return error instanceof ApiError
     ? error.message

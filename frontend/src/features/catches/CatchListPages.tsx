@@ -256,8 +256,11 @@ function ShownCatch({ item }: { item: SharedCatch }) {
       </h2>
       <div className="shownText">
         <p>
-          Tatt av {item.name}{" "}
-          <br />
+          {item.name && (
+            <>
+              Tatt av {item.name} <br />
+            </>
+          )}
           {formatDate(item.date)}
         </p>
         {details && <small>{details}.</small>}
@@ -548,7 +551,7 @@ export function WaitingPage() {
                 <span>
                   <strong>{getTitle(item)}</strong>
                   <small>
-                    {item.name}, {formatDate(item.date)}
+                    {[item.name, formatDate(item.date)].filter(Boolean).join(", ")}
                   </small>
                 </span>
                 {(item.revision ?? 1) > 1 && <span className="tag">Endret</span>}

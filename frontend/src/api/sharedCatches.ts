@@ -9,7 +9,7 @@ export type Position = { latitude: number; longitude: number };
 // location "hidden", and position is null unless they may see it.
 export type SharedCatch = {
   id: number;
-  name: string;
+  name: string | null; // Missing when the person has deleted their account.
   speciesId: number | null;
   speciesName: string | null;
   weight: number | null;

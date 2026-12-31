@@ -117,4 +117,4 @@ async function exportCatches(user, slug, { year, withHidden }) {
   return toCsv(items);
 }
 
-module.exports = { exportCatches, getSeasons };
+module.exports = { exportCatches, getSeasons, toCsv };

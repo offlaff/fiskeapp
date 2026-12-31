@@ -30,6 +30,7 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
 - Member, moderator, admin and owner roles, separate in each group and vald
 - Admin moderation of unpublished catches
 - Edit and delete catches
+- Download everything about yourself, or delete your account, see [privacy](docs/PRIVACY.md)
 - Search catches by name and year
 - Upload images with Cloudinary
 - Site-based routing for different fishing areas, for example:

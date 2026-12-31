@@ -1,5 +1,7 @@
 // The new app's API, at /api/v1. The rules are in services/, and who may do
 // what is in services/accessRules.js.
+const { Readable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
 const express = require("express");
 const {
   clearSessionCookie,
@@ -9,11 +11,17 @@ const {
 const {
   accountLimiter,
   createGroupLimiter,
+  downloadLimiter,
   invitationLimiter,
   loginLimiters,
   registerLimiter,
   saveCatchLimiter,
 } = require("../middleware/rateLimit");
+const {
+  deleteOwnAccount,
+  previewDeletion,
+} = require("../services/accountDeletionService");
+const { exportAccount } = require("../services/accountExportService");
 const accounts = require("../services/accountService");
 const AuthService = require("../services/authService");
 const catches = require("../services/catchService");
@@ -132,6 +140,26 @@ router.post(
 
 router.get("/me", requireLogin, async (req, res) => {
   res.json(await describeUser(req.user));
+});
+
+// POST so that no link, and no other page, can start it.
+router.post("/me/download", requireLogin, downloadLimiter, async (req, res) => {
+  const file = await exportAccount(req.user);
+  res.type("application/zip");
+  await pipeline(Readable.from(file), res).catch((error) => {
+    // The answer has started, so all that is left is to break it off.
+    console.error("Download stopped:", error.message);
+  });
+});
+
+router.get("/me/deletion", requireLogin, async (req, res) => {
+  res.json(await previewDeletion(req.user));
+});
+
+router.post("/me/delete", accountLimiter, requireLogin, async (req, res) => {
+  await deleteOwnAccount(req.user, req.body.password);
+  clearSessionCookie(res);
+  res.status(204).end();
 });
 
 router.get("/invitations/:token", invitationLimiter, async (req, res) => {
