@@ -2,6 +2,10 @@
 // compares everything before and after.
 //
 //   npm run db:practice -- /path/to/backup fiskeapp_practice
+//   npm run db:practice -- /path/to/backup fiskeapp_practice kvaestad
+//
+// The second one also adds the old accounts without a vald to that vald, as
+// npm run vald:setup does with --add-old-accounts.
 //
 // It only works on a database server on this computer, creates the database if
 // needed, and refuses one that has tables. The photos are copied from the
@@ -194,6 +198,33 @@ async function compareLogins(before, problems) {
   }
 }
 
+// Adds the old accounts, and checks that nothing else changes for anyone.
+async function practiseOldAccounts(connection, slug, before, problems) {
+  const { setupVald } = require("./setup-vald");
+  const vald = before.valds.find(({ site }) => site === slug);
+  if (!vald) {
+    throw new Error(`The backup has no vald called ${slug}.`);
+  }
+  const options = { slug, addsOldAccounts: true };
+  const { added } = await setupVald(options);
+  const without = getIds(before.users.filter((user) => !user.valdId));
+  if (!isSame(added, without)) {
+    problems.push(`Old accounts: expected ${without.join(", ")}, added ${added.join(", ")}`);
+  }
+  if ((await setupVald(options)).added.length > 0) {
+    problems.push("Old accounts were added twice");
+  }
+  const expected = {
+    ...before,
+    users: before.users.map((user) =>
+      user.valdId ? user : { ...user, valdId: vald.id, role: "user" },
+    ),
+  };
+  await compareCopies(connection, expected, problems);
+  await compareAudience(expected, problems);
+  return added;
+}
+
 // Copies the photos from the backup, then opens each one the way the app does.
 async function practisePhotos({ directory, photoDirectory, before, problems }) {
   const photoService = require("../services/photoService");
@@ -320,7 +351,7 @@ function getTotals({ valds, users, pins }) {
   };
 }
 
-function showReport({ before, after, photos, oddities, problems }, log) {
+function showReport({ before, after, photos, added, oddities, problems }, log) {
   log("\nBefore and after:");
   for (const [name, value] of Object.entries(before)) {
     const text = JSON.stringify(value);
@@ -335,6 +366,9 @@ function showReport({ before, after, photos, oddities, problems }, log) {
   if (photos.broken.length > 0) {
     log(`    no photo to move for catches ${photos.broken.join(", ")}`);
   }
+  if (added.length > 0) {
+    log(`  old accounts: ${added.length} made ordinary members`);
+  }
   log("\nTo look at:");
   oddities.forEach(({ title, ids }) =>
     log(`  ${title}: ${ids.length} (${ids.join(", ")})`),
@@ -347,6 +381,7 @@ function showReport({ before, after, photos, oddities, problems }, log) {
 async function practiseMove({
   directory,
   target,
+  oldAccountsTo,
   photoDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "fiskeapp-photos-")),
   log = console.log,
 }) {
@@ -387,11 +422,15 @@ async function practiseMove({
     await compareCopies(connection, before, problems);
     await compareAudience(before, problems);
     await compareLogins(before, problems);
+    const added = oldAccountsTo
+      ? await practiseOldAccounts(connection, oldAccountsTo, before, problems)
+      : [];
 
     const report = {
       before: getTotals(before),
       after: getTotals(after),
       photos,
+      added,
       oddities: findOddities(before),
       problems,
     };
@@ -406,8 +445,8 @@ async function practiseMove({
 }
 
 if (require.main === module) {
-  const [directory, target] = process.argv.slice(2);
-  practiseMove({ directory, target })
+  const [directory, target, oldAccountsTo] = process.argv.slice(2);
+  practiseMove({ directory, target, oldAccountsTo })
     .then(({ problems }) => {
       if (problems.length > 0) process.exitCode = 1;
     })

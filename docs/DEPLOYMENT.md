@@ -64,6 +64,7 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
    It is also the address in the QR codes on the signs at the valds. **Decide it before any sign is printed.** After that, keep the domain, the `/v/` addresses and each vald's slug working for as long as the signs are up. If the domain changes, let the old one redirect to the new one.
 6. Merge, and press "Run workflow".
 7. Name the owner of each vald, with the production settings: `npm run vald:setup -- --slug kvaestad --owner ...`. Existing admins stay admins, but only an owner can choose new ones.
+8. Make the accounts from before valds existed ordinary members of Kvæstad: `npm run vald:setup -- --slug kvaestad --add-old-accounts`. It prints how many it added. Accounts made in the new app are not included, and running it again adds nobody. Add `kvaestad` at the end of the `db:practice` command in step 4 to practise this too.
 
 What this release changes:
 

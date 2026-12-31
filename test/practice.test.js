@@ -62,11 +62,11 @@ async function takeBackup(isMissing = () => false) {
   }
 }
 
-function practise(directory, { target = TARGET, env = {} } = {}) {
+function practise(directory, { target = TARGET, env = {}, args = [] } = {}) {
   return new Promise((resolve) => {
     execFile(
       process.execPath,
-      ["scripts/practice-move.js", directory, target],
+      ["scripts/practice-move.js", directory, target, ...args],
       // The photos go to a folder in here, which is deleted afterwards.
       { cwd: ROOT, env: { ...process.env, TMPDIR: folder, ...env } },
       (error, stdout, stderr) =>
@@ -123,6 +123,41 @@ test("a photo missing from the backup is reported as a problem", async () => {
   const { code, output } = await practise(directory);
   assert.equal(code, 1);
   assert.match(output, /PROBLEMS:\s+Catch 2: the photo was not moved/);
+  await dropTarget();
+});
+
+test("old accounts become members of the vald, and newer ones do not", async () => {
+  const directory = await takeBackup();
+  const { code, output } = await practise(directory, { args: ["a"] });
+  assert.equal(code, 0, output);
+  assert.match(output, /old accounts: 1 made ordinary members/);
+
+  // Someone who registers in the new app chooses for themselves.
+  const copy = await connect(TARGET);
+  try {
+    await copy.query(
+      `INSERT INTO users (id, username, createdAt, updatedAt)
+      VALUES (9, 'new', UTC_TIMESTAMP() + INTERVAL 1 MINUTE, UTC_TIMESTAMP())`,
+    );
+    await new Promise((resolve, reject) => {
+      execFile(
+        process.execPath,
+        ["scripts/setup-vald.js", "--slug", "a", "--add-old-accounts"],
+        { cwd: ROOT, env: { ...process.env, DB: TARGET } },
+        (error) => (error ? reject(error) : resolve()),
+      );
+    });
+    const [rows] = await copy.query(
+      `SELECT userId, memberships.role, users.role AS oldRole, users.valdId
+      FROM memberships JOIN users ON users.id = userId WHERE userId IN (4, 9)`,
+    );
+    assert.deepEqual(
+      rows.map((row) => Object.values(row).join(" ")),
+      ["4 member user 1"],
+    );
+  } finally {
+    await copy.end();
+  }
   await dropTarget();
 });
 
