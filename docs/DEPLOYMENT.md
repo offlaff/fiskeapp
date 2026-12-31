@@ -59,7 +59,7 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
 1. Turn off automatic deployment for `fiskeapp` in the Fly dashboard, before anything is merged to `main`.
 2. Take a backup and test the restore.
 3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0009` as waiting, and no error.
-4. Run `npm run db:migrate` on the restored copy, and compare the number of valds, members and catches it reports with the site. Keep the `SOUTHWEST_*` and `NORTHEAST_*` settings in place, because `0008` copies the map area from them.
+4. Practise the move on a copy of the backup: `npm run db:practice -- ../fiskeapp-backups/<folder> fiskeapp_practice`. See "Practise the move" below. It must end with "No problems found", and someone must have gone through the list under "To look at". Keep the `SOUTHWEST_*` and `NORTHEAST_*` settings in place, because `0008` copies the map area from them.
 5. Set the address used in e-mail links: `fly secrets set --app fiskeapp --stage APP_URL=https://dertokan.no`.
    It is also the address in the QR codes on the signs at the valds. **Decide it before any sign is printed.** After that, keep the domain, the `/v/` addresses and each vald's slug working for as long as the signs are up. If the domain changes, let the old one redirect to the new one.
 6. Merge, and press "Run workflow".
@@ -76,6 +76,20 @@ What this release changes:
 - Going back works, but the earlier version does not see groups, and changes to roles made there are not copied to the new tables. It does not show new photos, catches in groups or catches with a hidden position. Catches added there are copied when the newer version starts using them again, but approvals and removals made there are not.
 
 **E-mail is not connected yet.** Until a service is chosen and added in `services/mailer.js`, nobody in production can verify an address or reset a password. People can register, log in and join any open vald and one group, but not create groups or be given a higher role.
+
+### Practise the move
+
+`npm run db:practice` needs a MySQL server on your own computer, with the `DB_*` settings pointing at it, and the `mysql` program from [BACKUP.md](BACKUP.md). It refuses any other server. It then:
+
+1. Restores the backup to a new database whose name ends in `_practice`. The backup and other databases are not changed.
+2. Runs the migrations, and the copying in `0004` and `0008` once more, which must add nothing.
+3. Copies the older photos from the backup to a folder, the way the protected storage keeps them. Nothing is sent to Cloudinary.
+4. Compares every old row and value, each person's role, and each catch's vald, approval and position.
+5. Asks the app what a visitor and every user sees, and compares it with what the old pages showed them. It also checks that every username and e-mail address still finds its own account at login.
+
+The report has numbers and ids, no names or positions. Things that need a person's decision are listed under "To look at". Afterwards, delete the database and the photo folder it names.
+
+In the real move, `scripts/move-photos.js` is not connected to Cloudinary yet, so older photos keep their public address. Decide first who should see them.
 
 ## Set up staging
 

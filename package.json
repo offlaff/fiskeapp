@@ -13,6 +13,7 @@
     "db:backup": "node scripts/backup.js",
     "db:photos": "node scripts/backup.js --photos",
     "db:restore": "node scripts/restore.js",
+    "db:practice": "node scripts/practice-move.js",
     "db:duplicate-indexes": "node scripts/drop-duplicate-indexes.js"
   },
   "keywords": [],

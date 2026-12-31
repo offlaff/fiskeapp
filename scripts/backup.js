@@ -146,9 +146,12 @@ async function getImages(connection) {
     `SELECT DISTINCT BINARY image AS image FROM pins
     WHERE image IS NOT NULL AND image <> ''`,
   );
-  const [protectedPhotos] = await connection.query(
-    "SELECT storageId FROM catch_photos ORDER BY id",
-  );
+  // The live site has no such table before its first release with migrations.
+  const [tables] = await connection.query("SHOW TABLES LIKE 'catch\\_photos'");
+  const [protectedPhotos] =
+    tables.length > 0
+      ? await connection.query("SELECT storageId FROM catch_photos ORDER BY id")
+      : [[]];
   return [
     ...rows.map((row) => row.image.toString()),
     // Signed with the secret in CLOUDINARY_URL. The address does not expire.

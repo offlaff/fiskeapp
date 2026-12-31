@@ -170,6 +170,7 @@ async function readPhoto({ storageId, image }, isSmall) {
 
 module.exports = {
   cleanPhoto,
+  createFolderStore,
   getOldPhotoUrl,
   getPrivateUrl,
   readPhoto,
