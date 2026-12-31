@@ -1,21 +1,27 @@
-/* The new app under /app. Everything is inside .app, so the map pages keep
-   their own look. Colours come from styles.css. Bootstrap is loaded too, so
-   avoid its class names, such as row and card. */
+/* The new app under /app, in the look called Dusk. docs/DESIGN.md explains it.
+   Everything is inside .app, so the map pages keep their own look. Bootstrap is
+   loaded too, so avoid its class names, such as row and card. */
 .app {
-  /* Dark green is for the main action and the space you are in. Light green is
-     only for what is selected. */
-  --accent: #1f5130;
-  --accent-hover: #173e25;
-  --on-accent: #fff;
-  --on-accent-quiet: #dcecc9;
-  --selected: #cbe8ab;
-  --card: #fff;
-  --line: #c5d3b7;
-  --field-line: #6d7d60;
-  --ink: #14210f;
-  --quiet: #45513e;
-  --danger: #8c2f24;
+  /* Coral is for the main action, the size of the fish and the catch that is
+     showing. Yellow is for what needs attention. */
+  --ground: #1c3b38;
+  --accent: #ffb3a5;
+  --accent-hover: #ffc9bf;
+  --on-accent: #2a120c;
+  --selected: #3a655f;
+  --card: #254844;
+  --hover: #2f5651;
+  --line: #ffffff33;
+  --field-line: #ffffff88;
+  --ink: #fff;
+  --quiet: #c5d6d0;
+  --danger: #ffd0ae;
+  --attention: #ffe08a;
+  --pin: #1e4f3c;
+  --menu-height: calc(4.5rem + env(safe-area-inset-bottom));
+  background: var(--ground);
   color: var(--ink);
+  color-scheme: dark;
   font-family: "Schibsted Grotesk Variable", system-ui, sans-serif;
   font-size: 1rem;
   -webkit-font-smoothing: antialiased; /* Text is heavier on a Mac without it. */
@@ -23,14 +29,18 @@
   min-height: 100dvh;
 }
 
+/* Also behind the page, where a phone shows it when you pull past the end. */
+:root:has(.app) {
+  color-scheme: dark;
+}
+
+body:has(.app) {
+  background: #1c3b38 !important; /* styles.css has it too. */
+}
+
 /* Bold is for names and numbers people look for, headings and the main button. */
 .app strong,
 .app b {
-  font-weight: 600;
-}
-
-.app .listRow strong,
-.app .choice strong {
   font-weight: 500;
 }
 
@@ -49,16 +59,16 @@
 }
 
 .app h1 {
-  font-size: 1.75rem;
-  font-weight: 700;
+  font-size: 2rem;
+  font-weight: 500;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .app h2,
 .app legend {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 500;
 }
 
 .app small {
@@ -72,7 +82,7 @@
 }
 
 .app :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--attention);
   outline-offset: 2px;
 }
 
@@ -94,8 +104,8 @@
 
 .app .panel {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 1.125rem;
+  border: 1px solid transparent;
+  border-radius: 1.25rem;
 }
 
 .app .panel:not(.list) {
@@ -103,9 +113,8 @@
 }
 
 .app .notice {
-  background: #fbe6bf;
-  border-color: #e6c88a;
-  color: #5a3900;
+  background: #ffe08a1f;
+  border-color: var(--attention);
 }
 
 .app .list {
@@ -114,7 +123,7 @@
 }
 
 .app .list > li + li {
-  border-top: 1px solid var(--primary-2);
+  border-top: 1px solid var(--line);
 }
 
 .app .padded {
@@ -139,7 +148,7 @@
 }
 
 .app a.listRow:hover {
-  background: var(--primary-1);
+  background: var(--hover);
 }
 
 .app a.listRow:focus-visible {
@@ -170,12 +179,12 @@
 .app .button {
   background: var(--accent);
   border: 1.5px solid var(--accent);
-  border-radius: 0.875rem;
+  border-radius: 1.625rem;
   color: var(--on-accent);
   cursor: pointer;
   display: block;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   min-height: 3.25rem;
   overflow-wrap: anywhere;
   padding: 0.75rem 1rem;
@@ -188,25 +197,23 @@
 }
 
 .app .button.secondary {
-  background: var(--card);
+  background: transparent;
   border-color: var(--field-line);
   color: var(--ink);
-  font-weight: 500;
 }
 
 .app .button.secondary:hover {
-  background: var(--primary-1);
+  background: var(--hover);
 }
 
 .app .button.danger {
   background: transparent;
   border-color: var(--danger);
   color: var(--danger);
-  font-weight: 500;
 }
 
 .app .button.danger:hover {
-  background: #f7e4df;
+  background: var(--hover);
 }
 
 /* Keeps a focused button clear of the menu at the bottom of a phone. */
@@ -252,13 +259,13 @@
 .app select {
   background: var(--card);
   border: 1.5px solid var(--field-line);
-  border-radius: 0.75rem;
+  border-radius: 1.5rem;
   color: inherit;
   font: inherit;
   font-size: 1.0625rem;
   font-weight: 400;
   min-height: 3.125rem;
-  padding: 0 0.75rem;
+  padding: 0 1.125rem;
   width: 100%;
 }
 
@@ -279,7 +286,7 @@
 }
 
 .app .choice:has(:checked) {
-  background: #e4f3d0;
+  background: var(--selected);
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
@@ -305,10 +312,10 @@
 .app .badge {
   background: var(--danger);
   border-radius: 99px;
-  color: #fff;
+  color: var(--on-accent);
   display: inline-block;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25rem;
   margin-left: 0.25rem;
   min-width: 1.25rem;
@@ -319,19 +326,24 @@
 .app .dialog {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 1.125rem;
+  border-radius: 1.25rem;
   color: var(--ink);
   max-width: min(24rem, calc(100vw - 2rem));
   padding: 1.25rem;
 }
 
 .app .dialog::backdrop {
-  background: rgb(20 33 15 / 55%);
+  background: rgb(10 22 20 / 65%);
+}
+
+.app ::placeholder {
+  color: var(--quiet);
+  opacity: 1;
 }
 
 .app textarea {
   line-height: 1.45;
-  padding: 0.625rem 0.75rem;
+  padding: 0.75rem 1.125rem;
   resize: vertical;
 }
 
@@ -345,7 +357,7 @@
 }
 
 .app .checkRow + .checkRow {
-  border-top: 1px solid var(--primary-2);
+  border-top: 1px solid var(--line);
 }
 
 .app .checkRow input {
@@ -373,7 +385,7 @@
 }
 
 .app .season :is(th, td) {
-  border-top: 1px solid var(--primary-2);
+  border-top: 1px solid var(--line);
   font-weight: 400;
   padding: 0.625rem 0 0.625rem 0.5rem;
   text-align: right;
@@ -396,42 +408,71 @@
   font-weight: 500;
 }
 
+/* A name and a menu at the top, and the page below it. */
+.app .shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: var(--menu-height);
+}
+
+.app .content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app .topBar {
+  position: relative;
+  z-index: 2;
+}
+
 /* On a phone the main menu is at the bottom, within reach of a thumb. */
 .app .mainNav {
-  background: var(--card);
-  border-top: 1px solid var(--line);
+  background: var(--ground);
   bottom: 0;
   display: flex;
   gap: 0.25rem;
+  height: var(--menu-height);
   left: 0;
   padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
   position: fixed;
   right: 0;
-  z-index: 2;
 }
 
 .app .mainNav a,
 .app .tabs a {
   align-items: center;
-  border-radius: 0.75rem;
-  color: var(--quiet);
+  border-radius: 1.5rem;
+  color: var(--ink);
   display: flex;
   font-weight: 400;
   justify-content: center;
-  min-height: 3rem;
-  padding: 0 0.875rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
   text-decoration: none;
 }
 
 .app .mainNav a {
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
   font-size: 0.875rem;
   gap: 0.125rem;
   line-height: 1.2;
-  min-height: 3.5rem;
-  padding: 0.25rem;
+  padding: 0.25rem 0.375rem;
   text-align: center;
+}
+
+.app .mainNav a:hover,
+.app .tabs a:hover {
+  background: #ffffff14;
+}
+
+.app .mainNav a.active,
+.app .tabs a.active {
+  background: #ffffff2b;
+  font-weight: 500;
 }
 
 /* The one thing to do from anywhere, such as registering a catch. */
@@ -441,28 +482,17 @@
   font-weight: 500;
 }
 
-.app .mainNav a.active,
-.app .tabs a.active {
-  background: var(--selected);
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.app .content {
-  padding-bottom: 5.5rem;
-}
-
-.app .spaceHeader {
-  background: var(--accent);
+.app .mainNav a.primary:hover {
+  background: var(--accent-hover);
 }
 
 .app .spaceHeader a {
   align-items: center;
-  color: var(--on-accent);
+  color: inherit;
   column-gap: 1rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 1rem 0.25rem;
   text-decoration: none;
 }
 
@@ -473,20 +503,18 @@
 }
 
 .app .spaceHeader span {
-  color: var(--on-accent-quiet);
+  color: var(--quiet);
   font-size: 0.9375rem;
 }
 
 .app .spaceHeader a:focus-visible {
-  outline-color: var(--on-accent);
   outline-offset: -4px;
 }
 
 .app .spaceHeader .switch {
   align-items: center;
-  color: var(--on-accent);
+  color: var(--ink);
   display: flex;
-  font-weight: 400;
   gap: 0.25rem;
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -515,19 +543,63 @@
   width: 1.5rem;
 }
 
-.app .tabs {
-  display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
-  padding: 0.5rem 0.5rem 0;
+.app .tabs a:focus-visible {
+  outline-offset: -3px;
 }
 
-/* On a computer the menus are at the top, and the page gets the full width. */
-@media (min-width: 50rem) {
+.app .tabs {
+  display: flex;
+  gap: 0.125rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.5rem;
+  scrollbar-width: none;
+}
+
+/* On a computer the name and both menus share one line at the top. */
+@media (min-width: 50rem), (min-width: 35rem) and (max-height: 30rem) {
+  .app .shell {
+    padding-bottom: 0;
+  }
+
+  .app .topBar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+  }
+
+  .app .spaceSlot {
+    display: contents;
+  }
+
+  .app .spaceBar {
+    align-items: center;
+    display: flex;
+    gap: 1.5rem;
+    min-width: 0;
+  }
+
+  .app .spaceHeader {
+    max-width: 22rem;
+  }
+
+  .app .spaceHeader a {
+    padding: 0.25rem 0;
+  }
+
+  .app .tabs {
+    min-width: 0;
+    padding: 0;
+  }
+
   .app .mainNav {
-    border-bottom: 1px solid var(--line);
-    border-top: 0;
-    padding: 0.5rem 1.5rem;
+    background: none;
+    flex: 1;
+    height: auto;
+    justify-content: flex-end;
+    padding: 0;
     position: static;
   }
 
@@ -536,64 +608,68 @@
     flex-direction: row;
     font-size: 1rem;
     gap: 0.5rem;
-    min-height: 2.75rem;
-    padding: 0 0.875rem;
+    padding: 0 1rem;
   }
 
-  .app .mainNav a:last-child {
-    margin-left: auto;
+  .app .mainNav a.primary {
+    margin-left: 0.5rem;
+    order: 1;
+    padding: 0 1.5rem;
   }
 
-  .app .content {
-    padding-bottom: 0;
+  .app .mainNav .icon {
+    display: none;
+  }
+
+  /* The link to the other groups is beside the name when one is open. */
+  .app .spaceSlot:has(.spaceBar) + .mainNav a:first-child {
+    display: none;
   }
 
   .app .content main {
     margin: 0 auto;
     max-width: 40rem;
     padding: 1.75rem 2rem 3rem;
+    width: 100%;
+  }
+}
+
+/* A phone lying down. The menus get one line, and the tabs scroll. */
+@media (min-width: 35rem) and (max-height: 30rem) {
+  .app .topBar {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
   }
 
   .app .spaceBar {
-    align-items: center;
-    background: var(--accent);
-    display: flex;
-    gap: 1.5rem;
-    justify-content: space-between;
-    padding: 0 1.5rem;
+    gap: 0.75rem;
   }
 
   .app .spaceHeader {
-    flex: 0 1 auto;
-    min-width: 12rem;
+    flex: none;
+    max-width: 12rem;
   }
 
-  .app .spaceHeader a {
-    padding: 0.75rem 0.875rem;
+  .app .spaceHeader span:not(.switch) {
+    display: none;
   }
 
-  .app .tabs {
-    min-width: 0;
-    padding: 0.5rem 0;
+  .app .mainNav {
+    flex: none;
   }
 
-  .app .tabs a {
-    min-height: 2.75rem;
-  }
-
-  .app .tabs a:not(.active) {
-    color: var(--on-accent);
-  }
-
-  .app .tabs a:focus-visible {
-    outline-color: var(--on-accent);
-    outline-offset: -3px;
+  .app .mainNav a,
+  .app .mainNav a.primary {
+    margin: 0;
+    padding: 0 0.625rem;
   }
 }
 
 /* The sign with a QR code. On paper it fills an A4 page by itself. */
 .app .sign {
   align-items: center;
+  background: #fff;
   color: #000;
   display: flex;
   flex-direction: column;
@@ -634,14 +710,15 @@
   }
 
   .app:has(.sign) {
+    background: #fff;
     min-height: 0;
   }
 
-  .app:has(.sign) :is(.mainNav, .spaceBar, .noPrint) {
+  .app:has(.sign) :is(.topBar, .noPrint) {
     display: none;
   }
 
-  .app:has(.sign) .content,
+  .app:has(.sign) :is(.shell, .content),
   .app .content main:has(.sign) {
     max-width: none;
     padding: 0;

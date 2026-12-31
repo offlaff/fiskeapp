@@ -1,4 +1,5 @@
 import {
+  Browser,
   latLngBounds,
   Marker as LeafletMarker,
   type LatLngBounds,
@@ -13,11 +14,15 @@ import {
   TileLayer,
   useMap,
   useMapEvents,
+  ZoomControl,
 } from "react-leaflet";
 import type { Position, SharedCatch } from "../../api/sharedCatches";
 import type { Area, Coordinates } from "../../api/spaces";
+import { getView, saveView } from "./lastView";
 import { addCatchMarkers, HIDDEN_PIN, PIN, type CatchMarkers } from "./markers";
 
+// Room for a pin at the edge of what can be seen.
+const EDGE = 32;
 const NORWAY = latLngBounds([57.9, 4.5], [71.3, 31.2]);
 
 const toPoint = (position: Position): LatLngExpression => [
@@ -43,22 +48,39 @@ function BaseMap({
   children,
   label,
   mapRef,
+  isFixed = false,
+  isFullScreen = false,
 }: {
   bounds: LatLngBounds;
   area: Area | null;
   children: ReactNode;
   label: string;
   mapRef?: Ref<LeafletMap>;
+  isFixed?: boolean; // Only to look at, so a finger on it scrolls the page
+  isFullScreen?: boolean;
 }) {
   return (
     <div aria-label={label} className="mapBox" role="group">
       <MapContainer
         bounds={bounds}
         boundsOptions={{ maxZoom: 15, padding: [36, 36] }}
-        maxBounds={area ? getAreaBounds(area).pad(0.5) : undefined}
+        dragging={!(isFixed && Browser.mobile)}
+        // Text lies over a map that fills the screen, so it needs more room to
+        // bring the edge of the area out from under it.
+        maxBounds={
+          area ? getAreaBounds(area).pad(isFullScreen ? 8 : 0.5) : undefined
+        }
         ref={mapRef}
+        // The wheel scrolls the page past a small map. It has zoom buttons.
+        scrollWheelZoom={isFullScreen}
+        zoomControl={false}
         zoomSnap={0.5}
       >
+        <ZoomControl
+          position={isFullScreen ? "bottomright" : "topleft"}
+          zoomInTitle="Zoom inn"
+          zoomOutTitle="Zoom ut"
+        />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           maxZoom={19}
@@ -93,35 +115,104 @@ function Catches({
     return added.remove;
   }, [catches, map]);
   useEffect(() => markers.current?.select(selected), [catches, selected]);
-  useMapEvents({ click: () => select.current([]) });
 
   return null;
 }
 
+// How much of the map lies under the menu and the text, in pixels.
+export type Insets = { top: number; left: number; bottom: number };
+
 // Moves the map once, when there is something to show. After that it stays
-// where the person has put it.
-function FitOnce({ bounds, isReady }: { bounds: LatLngBounds; isReady: boolean }) {
+// where the person has put it, also when they come back to the page.
+function StartView({
+  bounds,
+  getInsets,
+  isReady,
+  slug,
+}: {
+  bounds: LatLngBounds;
+  getInsets: () => Insets;
+  isReady: boolean;
+  slug: string;
+}) {
   const map = useMap();
   const isDone = useRef(false);
   useEffect(() => {
     if (!isReady || isDone.current) return;
     isDone.current = true;
-    map.fitBounds(bounds, { animate: false, maxZoom: 15, padding: [36, 36] });
-  }, [bounds, isReady, map]);
+    const { center, zoom } = getView(slug);
+    if (center) {
+      map.setView(center, zoom, { animate: false });
+      return;
+    }
+    const { top, left, bottom } = getInsets();
+    map.fitBounds(bounds, {
+      animate: false,
+      maxZoom: 15,
+      paddingBottomRight: [36, bottom + 36],
+      paddingTopLeft: [left + 36, top + 36],
+    });
+  }, [bounds, getInsets, isReady, map, slug]);
+  useMapEvents({
+    moveend: () => {
+      if (!isDone.current) return;
+      const { lat, lng } = map.getCenter();
+      saveView(slug, { center: [lat, lng], zoom: map.getZoom() });
+    },
+  });
+  return null;
+}
+
+// Moves the map when the chosen catch is outside it or under the text.
+function KeepInView({
+  getInsets,
+  position,
+}: {
+  getInsets: () => Insets;
+  position: Position | null;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    if (!position) return;
+    const { top, left, bottom } = getInsets();
+    const size = map.getSize();
+    const point = map.latLngToContainerPoint(toPoint(position));
+    const isClear =
+      point.x > left + EDGE &&
+      point.x < size.x - EDGE &&
+      point.y > top + EDGE &&
+      point.y < size.y - bottom - EDGE;
+    if (isClear) return;
+    map.panBy(
+      [point.x - (left + size.x) / 2, point.y - (top + size.y - bottom) / 2],
+      {
+        animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      },
+    );
+  }, [getInsets, map, position]);
   return null;
 }
 
 export function CatchesMap({
   area,
   catches,
+  getInsets,
   selected,
+  slug,
   onSelect,
 }: {
   area: Area | null;
   catches: SharedCatch[];
-  selected: number[];
+  getInsets: () => Insets;
+  selected?: SharedCatch;
+  slug: string;
   onSelect: (ids: number[]) => void;
 }) {
+  const selectedId = selected?.id;
+  const selectedIds = useMemo(
+    () => (selectedId === undefined ? [] : [selectedId]),
+    [selectedId],
+  );
   const bounds = useMemo(
     () =>
       getStartBounds(
@@ -131,9 +222,20 @@ export function CatchesMap({
     [area, catches],
   );
   return (
-    <BaseMap area={area} bounds={bounds} label="Kart over fangster">
-      <FitOnce bounds={bounds} isReady={catches.length > 0} />
-      <Catches catches={catches} onSelect={onSelect} selected={selected} />
+    <BaseMap
+      area={area}
+      bounds={bounds}
+      isFullScreen
+      label="Kart over fangster"
+    >
+      <StartView
+        bounds={bounds}
+        getInsets={getInsets}
+        isReady={Boolean(area) || catches.length > 0}
+        slug={slug}
+      />
+      <KeepInView getInsets={getInsets} position={selected?.position ?? null} />
+      <Catches catches={catches} onSelect={onSelect} selected={selectedIds} />
     </BaseMap>
   );
 }
@@ -150,6 +252,7 @@ export function PositionMap({
     <BaseMap
       area={null}
       bounds={latLngBounds(point, point)}
+      isFixed
       label="Kart som viser hvor fangsten ble tatt"
     >
       <Marker

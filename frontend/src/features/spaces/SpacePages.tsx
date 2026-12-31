@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   Link,
   Navigate,
@@ -33,6 +34,7 @@ export const useSpace = () => useOutletContext<SpaceContext>();
 
 export function SpaceLayout() {
   const { slug = "" } = useParams();
+  const slot = useOutletContext<HTMLElement | null>();
   const { data: space, error, reload } = useLoad(slug, (signal) =>
     getSpace(slug, signal),
   );
@@ -62,7 +64,7 @@ export function SpaceLayout() {
         tabs.current.offsetLeft -
         (offsetWidth - active.offsetWidth) / 2;
     }
-  }, [isLoaded, pathname]);
+  }, [isLoaded, pathname, slot]);
 
   if (error) {
     const isMissing = error instanceof ApiError && error.status === 404;
@@ -89,52 +91,58 @@ export function SpaceLayout() {
   const base = `/app/sted/${space.slug}`;
   // People join a vald from the sign, and a group by invitation.
   const hasSign = space.type === "vald" && space.joinPolicy !== "invite";
+  const spaceBar = (
+    <div className="spaceBar">
+      <div className="spaceHeader">
+        <Link aria-label={`${space.name}. Bytt gruppe eller vald`} to="/app">
+          <strong>{space.name}</strong>
+          <span>
+            {getTypeName(space.type)}
+            {space.role &&
+              ` · du er ${getRoleName(space.role, space.type).toLowerCase()}`}
+          </span>
+          <span className="switch">
+            Bytt
+            <Icon name="down" />
+          </span>
+        </Link>
+      </div>
+      {space.role && (
+        <nav aria-label={space.name} className="tabs" ref={tabs}>
+          <NavLink end to={base}>
+            Fangster
+          </NavLink>
+          <NavLink to={`${base}/sesonger`}>Sesonger</NavLink>
+          {space.needsApproval && space.allowed.includes("catches.approve") && (
+            <NavLink to={`${base}/godkjenn`}>
+              Godkjenn{space.waitingCount ? ` (${space.waitingCount})` : ""}
+            </NavLink>
+          )}
+          {space.allowed.includes("members.view") && (
+            <NavLink to={`${base}/medlemmer`}>Medlemmer</NavLink>
+          )}
+          {hasSign
+            ? space.allowed.includes("members.manage") && (
+                <NavLink to={`${base}/skilt`}>QR-kode</NavLink>
+              )
+            : space.allowed.includes("invitations.manage") && (
+                <NavLink to={`${base}/inviter`}>Inviter</NavLink>
+              )}
+          {space.allowed.includes("settings.manage") && (
+            <NavLink to={`${base}/innstillinger`}>Innstillinger</NavLink>
+          )}
+          <NavLink to={`${base}/om`}>Om</NavLink>
+        </nav>
+      )}
+    </div>
+  );
   return (
     <>
-      <div className="spaceBar">
-        <div className="spaceHeader">
-          <Link aria-label={`${space.name}. Bytt gruppe eller vald`} to="/app">
-            <strong>{space.name}</strong>
-            <span>
-              {getTypeName(space.type)}
-              {space.role &&
-                ` · du er ${getRoleName(space.role, space.type).toLowerCase()}`}
-            </span>
-            <span className="switch">
-              Bytt
-              <Icon name="down" />
-            </span>
-          </Link>
-        </div>
-        {space.role && (
-          <nav aria-label={space.name} className="tabs" ref={tabs}>
-            <NavLink end to={base}>
-              Fangster
-            </NavLink>
-            <NavLink to={`${base}/sesonger`}>Sesonger</NavLink>
-            {space.needsApproval && space.allowed.includes("catches.approve") && (
-              <NavLink to={`${base}/godkjenn`}>
-                Godkjenn{space.waitingCount ? ` (${space.waitingCount})` : ""}
-              </NavLink>
-            )}
-            {space.allowed.includes("members.view") && (
-              <NavLink to={`${base}/medlemmer`}>Medlemmer</NavLink>
-            )}
-            {hasSign
-              ? space.allowed.includes("members.manage") && (
-                  <NavLink to={`${base}/skilt`}>QR-kode</NavLink>
-                )
-              : space.allowed.includes("invitations.manage") && (
-                  <NavLink to={`${base}/inviter`}>Inviter</NavLink>
-                )}
-            {space.allowed.includes("settings.manage") && (
-              <NavLink to={`${base}/innstillinger`}>Innstillinger</NavLink>
-            )}
-            <NavLink to={`${base}/om`}>Om</NavLink>
-          </nav>
-        )}
-      </div>
-      <Outlet context={{ space, reload } satisfies SpaceContext} />
+      {slot && createPortal(spaceBar, slot)}
+      <Outlet
+        context={{ space, reload } satisfies SpaceContext}
+        key={space.slug}
+      />
     </>
   );
 }

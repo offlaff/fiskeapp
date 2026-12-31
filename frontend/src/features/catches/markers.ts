@@ -9,7 +9,7 @@ import {
 } from "leaflet";
 import { MarkerClusterGroup } from "leaflet.markercluster";
 import type { SharedCatch } from "../../api/sharedCatches";
-import { getSummary, getTitle } from "./text";
+import { formatPinSize, getSummary, getTitle } from "./text";
 
 const CLUSTER_RADIUS = 56;
 // Catches closer than this are at the same spot. Zooming in would not help.
@@ -40,25 +40,33 @@ const FISH =
 const LOCK =
   '<path class="fish" d="M13 17h14v9H13z"/><path class="shackle" d="M16 17v-3a4 4 0 0 1 8 0v3"/>';
 
-function createPin(className: string, symbol: string, scale = 1) {
+function createPin(symbol: string) {
   return divIcon({
-    className: `pin ${className}`,
+    className: "pin",
     html: `<svg aria-hidden="true" viewBox="0 0 40 49"><path class="drop" d="${DROP}"/>${symbol}</svg>`,
-    iconAnchor: [22 * scale, 47 * 1.1 * scale],
-    iconSize: [44 * scale, 54 * scale],
+    iconAnchor: [22, 52],
+    iconSize: [44, 54],
   });
 }
 
-export const PIN = createPin("", FISH);
+export const PIN = createPin(FISH);
 // Only shown to those who may see the hidden place.
-export const HIDDEN_PIN = createPin("", LOCK);
-const PINS = {
-  exact: { normal: PIN, selected: createPin("isSelected", FISH, 1.25) },
-  hidden: {
-    normal: HIDDEN_PIN,
-    selected: createPin("isSelected", LOCK, 1.25),
-  },
-};
+export const HIDDEN_PIN = createPin(LOCK);
+
+// On the map over all catches a pin shows the size of the fish. The icon is
+// larger than the drawing, to be easy to hit with a thumb.
+const PILL_LOCK =
+  '<svg aria-hidden="true" viewBox="0 0 12 14"><path d="M1 6h10v7H1z"/><path class="shackle" d="M3.500 6V4a2.500 2.500 0 0 1 5 0v2"/></svg>';
+
+function createPill(item: SharedCatch, isSelected: boolean) {
+  const isSalmon = item.speciesName?.toLocaleLowerCase("nb") === "laks";
+  const lock = item.location === "hidden" ? PILL_LOCK : "";
+  return divIcon({
+    className: `pill${isSalmon ? " salmon" : ""}${isSelected ? " isSelected" : ""}`,
+    html: `<span>${lock}${formatPinSize(item)}</span>`,
+    iconSize: [64, 44],
+  });
+}
 
 function getClusterSize(count: number) {
   const steps = CLUSTER_STEPS.filter((step) => count >= step).length;
@@ -79,7 +87,7 @@ export function addCatchMarkers(
 ): CatchMarkers {
   let selected = new Set<number>();
   const ids = new Map<Marker, number>();
-  const markers = new Map<number, { marker: Marker; isHidden: boolean }>();
+  const markers = new Map<number, { marker: Marker; item: SharedCatch }>();
   const getIds = (cluster: Cluster) =>
     cluster.getAllChildMarkers().flatMap((marker) => ids.get(marker) ?? []);
 
@@ -122,13 +130,13 @@ export function addCatchMarkers(
     ];
     const isHidden = item.location === "hidden";
     const marker = new Marker(point, {
-      icon: PINS[isHidden ? "hidden" : "exact"].normal,
+      icon: createPill(item, false),
       riseOnHover: true,
       title: `${getTitle(item)}. ${getSummary(item)}${isHidden ? ". Skjult sted" : ""}`,
     });
     marker.on("click", () => onSelect([item.id]));
     ids.set(marker, item.id);
-    markers.set(item.id, { marker, isHidden });
+    markers.set(item.id, { marker, item });
   }
   group.addLayers([...ids.keys()]);
   map.addLayer(group);
@@ -141,11 +149,7 @@ export function addCatchMarkers(
         const found = markers.get(id);
         if (!found) continue;
         const isSelected = selected.has(id);
-        found.marker.setIcon(
-          PINS[found.isHidden ? "hidden" : "exact"][
-            isSelected ? "selected" : "normal"
-          ],
-        );
+        found.marker.setIcon(createPill(found.item, isSelected));
         found.marker.setZIndexOffset(isSelected ? 1000 : 0);
       }
       group.refreshClusters();
