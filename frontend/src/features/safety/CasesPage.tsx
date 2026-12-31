@@ -72,7 +72,8 @@ function CaseDetails({ item }: { item: Case }) {
         <h2>{getHeading(item)}</h2>
         <small>
           {[
-            pin && `Fisker ${pin.name}, ${formatDate(pin.date)}`,
+            pin?.name && `Fisker ${pin.name}`,
+            pin && formatDate(pin.date),
             pin?.baitInfo,
             item.kind !== "space" && space && `I ${space.name}`,
           ]

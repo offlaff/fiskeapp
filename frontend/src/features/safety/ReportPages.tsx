@@ -181,7 +181,8 @@ export function ReportCatchPage() {
       </Link>
       <h1>Rapporter</h1>
       <p>
-        {getTitle(item)}, registrert med navnet {item.name}
+        {getTitle(item)}
+        {item.name && `, registrert med navnet ${item.name}`}
       </p>
       {item.can.report ? (
         <ReportForm

@@ -58,17 +58,19 @@ Fly's own GitHub connection has also deployed every push to `main`, separately f
 
 1. Turn off automatic deployment for `fiskeapp` in the Fly dashboard, before anything is merged to `main`.
 2. Take a backup and test the restore.
-3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0009` as waiting, and no error.
+3. Run `npm run db:status` with the production settings, or on a restored copy. It should list `0001` to `0011` as waiting, and no error.
 4. Run `npm run db:migrate` on the restored copy, and compare the number of valds, members and catches it reports with the site. Keep the `SOUTHWEST_*` and `NORTHEAST_*` settings in place, because `0008` copies the map area from them.
 5. Set the address used in e-mail links: `fly secrets set --app fiskeapp --stage APP_URL=https://dertokan.no`.
    It is also the address in the QR codes on the signs at the valds. **Decide it before any sign is printed.** After that, keep the domain, the `/v/` addresses and each vald's slug working for as long as the signs are up. If the domain changes, let the old one redirect to the new one.
 6. Merge, and press "Run workflow".
 7. Name the owner of each vald, with the production settings: `npm run vald:setup -- --slug kvaestad --owner ...`. Existing admins stay admins, but only an owner can choose new ones.
+8. Choose who handles reports: `npm run reports:handlers -- --add ...`. See [MODERATION.md](MODERATION.md).
 
 What this release changes:
 
 - `0001` adds the table `schema_migrations`. `0002` adds two columns to `users`. `0003` adds the tables for groups, members, invitations and sessions. `0004` copies valds and their users into them. Nothing is removed.
 - `0005` adds settings for approval, public catches and map area to each group and vald. `0006` adds the tables for shared catches and photos. `0007` adds two columns to `pins`. `0008` turns approval and public catches on for every vald, and copies each vald's catches into the new table. The catches themselves are not changed.
+- `0010` adds two tables for reports and blocks, one column to `users` and two to `pins`. Nothing is hidden by it. `0011` adds a list of photos waiting to be removed.
 - New photos are stored in Cloudinary so that only the server can fetch them. Older photos keep the public address they have.
 - **The version running before this release must be one that does not change tables at start.** Older ones remove the new columns.
 - Everyone must log in again.

@@ -140,6 +140,9 @@ export function RegisterPage() {
         />
       </Form>
       <p>
+        <Link to="/app/personvern">Slik bruker vi opplysningene dine</Link>
+      </p>
+      <p>
         Har du konto?{" "}
         <Link state={state} to="/app/logg-inn">
           Logg inn

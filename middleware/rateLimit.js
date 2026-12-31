@@ -77,9 +77,17 @@ const reportLimiter = createLimiter({
   limit: 40,
 });
 
+// A person's whole archive with every photo. Also per person.
+const downloadLimiter = createLimiter({
+  keyGenerator: (req) => String(req.user.id),
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+});
+
 module.exports = {
   accountLimiter,
   createGroupLimiter,
+  downloadLimiter,
   invitationLimiter,
   loginLimiters,
   registerLimiter,

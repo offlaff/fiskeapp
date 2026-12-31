@@ -114,7 +114,9 @@ function addCard(pin) {
 
   const dateAndName = document.createElement("h4");
   dateAndName.className = "h6";
-  dateAndName.textContent = `${pin.name} - ${formattedDate}`;
+  dateAndName.textContent = [pin.name, formattedDate]
+    .filter(Boolean)
+    .join(" - ");
 
   const extraCatchInfo = document.createElement("span");
   extraCatchInfo.className = "h6";
@@ -202,7 +204,7 @@ function addMarker(pin) {
         </tr>
         <tr>
         <td class="light-text">Fisker:</td>
-        <td>${escapeHtml(pin.name)}</td>
+        <td>${escapeHtml(pin.name || "Ikke oppgitt")}</td>
         </tr>
         <tr>
         <td class="light-text">Dato:</td>

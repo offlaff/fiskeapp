@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { saveFile } from "../../api/client";
 import {
   downloadCatches,
   getSeasons,
@@ -104,14 +105,6 @@ function Season({
       )}
     </section>
   );
-}
-
-function saveFile(file: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 function Download({ slug, years }: { slug: string; years: number[] }) {

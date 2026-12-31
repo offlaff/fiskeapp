@@ -2,7 +2,10 @@
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { after, before, beforeEach, test } = require("node:test");
+const { strFromU8, unzipSync } = require("fflate");
 const { PASSWORD, createImage, startApp, usePhotoStore } = require("./helpers");
+const { deleteAccount } = require("../services/accountDeletionService");
+const { exportAccount } = require("../services/accountExportService");
 const { hashPassword } = require("../services/authService");
 const { setTransport } = require("../services/mailer");
 const { createSession } = require("../services/sessionService");
@@ -539,6 +542,51 @@ test("two people who are blocked do not see each other's catches", async () => {
 
   await expect(400, "POST", `/catches/${old.id}/block`, { as: member });
   await expect(400, "POST", `/catches/${mine.id}/block`, { as: member });
+});
+
+async function readExport({ id }) {
+  const chunks = [];
+  for await (const chunk of await exportAccount(await db.users.findByPk(id))) {
+    chunks.push(chunk);
+  }
+  return strFromU8(unzipSync(Buffer.concat(chunks))["konto.json"]);
+}
+
+test("a download has own reports and blocks, and tells nothing about others'", async () => {
+  const space = await createSpace("group");
+  const { fisher, member } = space;
+  const item = await submit(space);
+  await report(member, item);
+  await expect(204, "POST", `/catches/${item.id}/block`, { as: member });
+
+  const mine = JSON.parse(await readExport(member));
+  assert.equal(mine.rapporterDuHarSendt[0].forklaring, SECRET_TEXT);
+  assert.equal(mine.duHarBlokkert[0].navn, "Test Fisker");
+
+  await decide((await getQueue()).open[0], "dismissed");
+  const theirs = await readExport(fisher);
+  assert.doesNotMatch(theirs, /report\.|dismissed|Dette er min/);
+  assert.deepEqual(JSON.parse(theirs).duHarBlokkert, []);
+
+  await report(space.owner, item);
+  await decide((await getQueue()).open[0], "hidden");
+  const [own] = JSON.parse(await readExport(fisher)).fangster;
+  assert.equal(own.skjultEtterRapport, "fangsten");
+  assert.equal(own.hvorforDenErSkjult, "Bryter reglene");
+});
+
+test("a hidden catch that a vald keeps stays hidden without its owner", async () => {
+  const space = await createSpace("vald");
+  const { slug, fisher, member, moderator } = space;
+  const item = await submit(space);
+  await report(member, item);
+  await decide((await getQueue()).open[0], "hidden");
+  await deleteAccount(await db.users.findByPk(fisher.id));
+  const pin = await db.pins.findByPk(item.id);
+  assert.equal(pin.moderation, "hidden");
+  assert.equal(pin.moderationNote, null);
+  await expect(404, "GET", `/catches/${item.id}`, { as: moderator });
+  assert.deepEqual(await listIds(slug, member), []);
 });
 
 test("deleting accounts leaves the report without names", async () => {

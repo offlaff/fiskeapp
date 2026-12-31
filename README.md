@@ -25,11 +25,14 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
 - A choice between showing the exact position and hiding it
 - Photos without location data, shown only to those who may see the catch
 - Unsent catches kept on the phone, shown on every page and sent when there is coverage and the app is open
+- Reports about catches, photos, people and how a place is run, in one queue, see [how they are handled](docs/MODERATION.md)
+- Blocking, so that two people do not see each other's catches
 - A season overview with number of fish, weight and releases by year and species
 - Tools for the vald's admins: download the catch list for Excel, and change the name, map area, species and fishing rules
 - Member, moderator, admin and owner roles, separate in each group and vald
 - Admin moderation of unpublished catches
 - Edit and delete catches
+- Download everything about yourself, or delete your account, see [privacy](docs/PRIVACY.md)
 - Search catches by name and year
 - Upload images with Cloudinary
 - Site-based routing for different fishing areas, for example:

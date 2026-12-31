@@ -6,7 +6,10 @@ export type FieldErrors = Partial<Record<string, string>>;
 // Finds the usual mistakes before the catch is sent, also without coverage.
 // The server checks everything again, in services/catchInput.js, and its limits
 // and messages should be the same.
-export function checkFields(fields: CatchFields): FieldErrors {
+export function checkFields(
+  fields: CatchFields,
+  needsName = true,
+): FieldErrors {
   const errors: FieldErrors = {};
   const isWrong = (text: string, min: number, max: number) => {
     if (!text.trim()) return false;
@@ -32,6 +35,6 @@ export function checkFields(fields: CatchFields): FieldErrors {
   else if (fields.date > getToday()) {
     errors.date = "Datoen kan ikke være fram i tid.";
   }
-  if (!fields.name.trim()) errors.name = "Skriv navnet på fiskeren.";
+  if (needsName && !fields.name.trim()) errors.name = "Skriv navnet på fiskeren.";
   return errors;
 }

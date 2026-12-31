@@ -29,6 +29,11 @@ import {
 } from "./catches/CatchListPages";
 import { CatchPage } from "./catches/CatchPage";
 import { UnsentNotice, UnsentProvider } from "./catches/UnsentCatches";
+import {
+  AccountDeletedPage,
+  DeleteAccountPage,
+} from "./account/DeleteAccountPage";
+import { PrivacyPage } from "./account/PrivacyPage";
 import { ProfilePage } from "./account/ProfilePage";
 import { SessionProvider, useSession } from "./account/session";
 import { CasesPage } from "./safety/CasesPage";
@@ -148,12 +153,15 @@ export function AccountRoutes() {
           <Route element={<ForgotPasswordPage />} path="glemt-passord" />
           <Route element={<ResetPasswordPage />} path="nytt-passord" />
           <Route element={<VerifyEmailPage />} path="bekreft" />
+          <Route element={<PrivacyPage />} path="personvern" />
+          <Route element={<AccountDeletedPage />} path="konto-slettet" />
           <Route element={<InvitationPage />} path="invitasjon" />
           <Route element={<ValdPage />} path="vald/:slug" />
           <Route element={<RequireLogin />}>
             <Route element={<SpacesPage />} index />
             <Route element={<CreateGroupPage />} path="ny-gruppe" />
             <Route element={<ProfilePage />} path="meg" />
+            <Route element={<DeleteAccountPage />} path="slett-konto" />
             <Route element={<NewCatchPage />} path="ny-fangst" />
             <Route element={<OwnCatchesPage />} path="fangster" />
             <Route element={<CatchPage />} path="fangst/:id" />

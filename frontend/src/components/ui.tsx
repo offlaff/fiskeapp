@@ -138,11 +138,21 @@ export function Field({ label, hint, error, ...input }: FieldProps) {
 
 type FormProps = {
   submitLabel: string;
+  // For something that cannot be undone, and until the person has confirmed it.
+  isDanger?: boolean;
+  isReady?: boolean;
   onSubmit: (values: Record<string, string>) => Promise<void>;
   children: ReactNode;
 };
 
-export function Form({ submitLabel, onSubmit, children }: FormProps) {
+export function Form(props: FormProps) {
+  const {
+    submitLabel,
+    isDanger = false,
+    isReady = true,
+    onSubmit,
+    children,
+  } = props;
   const { isBusy, error, run } = useAction();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -160,7 +170,11 @@ export function Form({ submitLabel, onSubmit, children }: FormProps) {
     <form className="stack" onSubmit={handleSubmit}>
       {children}
       <ErrorText>{error}</ErrorText>
-      <button className="button" disabled={isBusy} type="submit">
+      <button
+        className={isDanger ? "button danger" : "button"}
+        disabled={isBusy || !isReady}
+        type="submit"
+      >
         {isBusy ? "Vent litt…" : submitLabel}
       </button>
     </form>

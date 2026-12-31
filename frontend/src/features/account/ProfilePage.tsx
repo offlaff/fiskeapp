@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api } from "../../api/client";
+import { api, apiFile, saveFile } from "../../api/client";
 import {
   ConfirmButton,
   ErrorText,
@@ -43,6 +43,36 @@ export function VerifyNotice() {
           Send lenke til {user.email}
         </button>
       )}
+    </section>
+  );
+}
+
+export function DownloadData() {
+  const [isSaved, setIsSaved] = useState(false);
+  const { isBusy, error, run } = useAction();
+  return (
+    <section className="panel stack">
+      <h2>Last ned dataene dine</h2>
+      <p>
+        En zip-fil med kontoen, fangstene og bildene dine. Den inneholder også
+        steder du har skjult.
+      </p>
+      <ErrorText>{error}</ErrorText>
+      {isSaved && <p role="status">Fila er lastet ned.</p>}
+      <button
+        className="button secondary"
+        disabled={isBusy}
+        onClick={() =>
+          void run(async () => {
+            setIsSaved(false);
+            saveFile(await apiFile("POST", "/me/download"), "der-tok-an.zip");
+            setIsSaved(true);
+          })
+        }
+        type="button"
+      >
+        {isBusy ? "Henter alt…" : "Last ned"}
+      </button>
     </section>
   );
 }
@@ -115,6 +145,19 @@ export function ProfilePage() {
           </Form>
         )}
       </section>
+      <DownloadData />
+      <ul className="panel list">
+        <li>
+          <Link className="listRow" to="/app/personvern">
+            Personvern
+          </Link>
+        </li>
+        <li>
+          <Link className="listRow" to="/app/slett-konto">
+            Slett kontoen
+          </Link>
+        </li>
+      </ul>
       <ErrorText>{error}</ErrorText>
       {items.length > 0 ? (
         <ConfirmButton

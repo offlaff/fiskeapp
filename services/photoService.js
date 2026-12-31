@@ -11,6 +11,7 @@ const MAX_PIXELS = 50_000_000;
 const MAX_SIDE = 1600;
 const SMALL_SIDE = 480;
 const TIMEOUT = 30000;
+const PUBLIC_DIR = path.join(__dirname, "../public");
 const PHOTO_HOST = "res.cloudinary.com";
 
 cloudinary.config({ secure: true });
@@ -78,11 +79,8 @@ const cloudinaryStore = {
         .end(buffer);
     }),
   read: (storageId, isSmall) => download(getPrivateUrl(storageId, isSmall)),
-  remove: (storageId) =>
-    cloudinary.uploader.destroy(storageId, {
-      type: "authenticated",
-      invalidate: true,
-    }),
+  remove: (storageId, type = "authenticated") =>
+    cloudinary.uploader.destroy(storageId, { type, invalidate: true }),
 };
 
 // For trying the app without a photo service: PHOTO_DIR is a folder to use.
@@ -139,11 +137,45 @@ async function removePhoto(storageId) {
   }
 }
 
+// The name Cloudinary knows an older, public photo by. Null for a photo that is
+// not in this site's own account.
+function getOldStorageId(image) {
+  const url = getOldPhotoUrl(image);
+  const [, cloud, name] =
+    url?.match(
+      /^https:\/\/[^/]+\/([^/]+)\/image\/upload\/(?:v\d+\/)?(.+?)(?:\.\w+)?$/,
+    ) ?? [];
+  return name && cloud === cloudinary.config().cloud_name
+    ? decodeURIComponent(name)
+    : null;
+}
+
+// Removes a photo for good, or throws. source is a storageId or pins.image.
+// The oldest photos are files in the source code, and must be removed there.
+async function deletePhoto(source) {
+  const isOld = /^(\/|https?:)/.test(source);
+  const storageId = isOld ? getOldStorageId(source) : source;
+  if (!storageId) {
+    throw new Error("the photo must be removed by hand");
+  }
+  const answer = await store.remove(storageId, isOld ? "upload" : undefined);
+  if (answer?.result && !["ok", "not found"].includes(answer.result)) {
+    throw new Error(`the photo service answered ${answer.result}`);
+  }
+}
+
 function getOldPhotoUrl(image) {
   const url = URL.canParse(image ?? "") ? new URL(image) : null;
   return url?.hostname === PHOTO_HOST
     ? `https://${PHOTO_HOST}${url.pathname}`
     : null;
+}
+
+// The oldest photos are files on this site.
+const isLocalPhoto = (image) => image?.startsWith("/images/") ?? false;
+
+function hasPhoto({ photo, image }) {
+  return Boolean(photo) || isLocalPhoto(image) || getOldPhotoUrl(image) !== null;
 }
 
 // Cloudinary leaves out metadata when it resizes.
@@ -159,8 +191,11 @@ function readOldPhoto(image, isSmall) {
 
 async function readPhoto({ storageId, image }, isSmall) {
   try {
-    return storageId
-      ? await store.read(storageId, isSmall)
+    if (storageId) {
+      return await store.read(storageId, isSmall);
+    }
+    return isLocalPhoto(image)
+      ? await fs.readFile(path.join(PUBLIC_DIR, "images", path.basename(image)))
       : await readOldPhoto(image, isSmall);
   } catch (error) {
     console.error("Photo could not be fetched:", error.message);
@@ -170,8 +205,10 @@ async function readPhoto({ storageId, image }, isSmall) {
 
 module.exports = {
   cleanPhoto,
+  deletePhoto,
   getOldPhotoUrl,
   getPrivateUrl,
+  hasPhoto,
   readPhoto,
   removePhoto,
   savePhoto,

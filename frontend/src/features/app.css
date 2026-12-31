@@ -366,6 +366,10 @@ body:has(.app) {
   width: 1.25rem;
 }
 
+.app form .checkRow {
+  padding: 0;
+}
+
 .app .addRow {
   align-items: end;
   display: grid;
@@ -765,4 +769,25 @@ body:has(.app) {
   .app .sign .qrCode {
     max-width: 125mm;
   }
+}
+
+/* Pages with running text. */
+.app .reading {
+  margin: 0 auto;
+  max-width: 40rem;
+  width: 100%;
+}
+
+.app .reading .panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.app mark {
+  background: var(--attention);
+  border-radius: 0.25rem;
+  color: var(--on-accent);
+  padding: 0 0.25rem;
 }

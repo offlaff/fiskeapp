@@ -1,6 +1,6 @@
 export type Catch = {
   id: number;
-  name: string;
+  name: string | null; // Missing when the person has deleted their account.
   weight: number;
   length: number;
   bait: "wobbler" | "sluk" | "flue";

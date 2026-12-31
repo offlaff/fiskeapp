@@ -40,9 +40,11 @@ function isDate(text) {
   );
 }
 
-function readCatch(body, speciesIds) {
+// A catch whose fisher has deleted the account has no name, and can be corrected
+// without anyone writing it back.
+function readCatch(body, speciesIds, { needsName = true } = {}) {
   const values = {
-    name: getText(body.name),
+    name: getText(body.name) || null,
     speciesId: Number(getText(body.speciesId)),
     weight: getNumber(body.weight),
     length: getNumber(body.length),
@@ -60,7 +62,7 @@ function readCatch(body, speciesIds) {
   const checks = [
     [
       "name",
-      values.name.length >= 1 && values.name.length <= 100,
+      values.name === null ? !needsName : values.name.length <= 100,
       "Skriv navnet på fiskeren",
     ],
     ["speciesId", speciesIds.includes(values.speciesId), "Velg en art"],

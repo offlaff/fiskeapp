@@ -36,7 +36,7 @@ export function CatchCard({ item }: CatchCardProps) {
           {item.weight}kg - {item.speciesName ?? "Ukjent fiskeslag"}
         </h2>
         <h3 className="h6">
-          {item.name} - {formattedDate}
+          {[item.name, formattedDate].filter(Boolean).join(" - ")}
         </h3>
         <span className="h6">
           {item.length}cm - {capitalizeFirstLetter(item.bait)}
@@ -56,7 +56,7 @@ export function CatchCard({ item }: CatchCardProps) {
               style={{ backgroundImage: `url("${imageUrl}")` }}
             />
             <img
-              alt={`Fangst registrert av ${item.name}`}
+              alt={item.name ? `Fangst registrert av ${item.name}` : "Fangst"}
               src={imageUrl}
             />
           </>
