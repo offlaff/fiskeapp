@@ -791,3 +791,23 @@ body:has(.app) {
   color: var(--on-accent);
   padding: 0 0.25rem;
 }
+
+/* Who fished without catching anything, under Sesonger. */
+.app .emptyDays {
+  list-style: none;
+  padding: 0;
+}
+
+.app .emptyDays li {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+}
+
+.app .emptyDays small {
+  display: block;
+}

@@ -88,7 +88,7 @@ export function ProfilePage() {
 
   async function logOut() {
     await api("POST", "/auth/logout");
-    clearDraft();
+    clearDraft(user.id);
     clearUnsent(user.id);
     await navigate("/app/logg-inn", { replace: true });
     setUser(null);

@@ -54,7 +54,9 @@ async function getSeasons(user, slug) {
     .sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || b.count - a.count);
 }
 
-const BAIT_NAMES = { flue: "Flue", sluk: "Sluk", wobbler: "Wobbler" };
+const BAIT_NAMES = { flue: "Flue", sluk: "Sluk", wobbler: "Wobbler", mark: "Mark" };
+const SEX_NAMES = { male: "Hann", female: "Hunn" };
+const ORIGIN_NAMES = { wild: "Vill", marked: "Merket", farmed: "Oppdrett" };
 const LOCATION_NAMES = { exact: "Vist", hidden: "Skjult", none: "Ikke oppgitt" };
 
 // Six decimals is about 10 centimetres.
@@ -65,6 +67,8 @@ const COLUMNS = [
   ["Dato", (item) => item.date],
   ["Fisker", (item) => item.name],
   ["Art", (item) => item.speciesName],
+  ["Kjønn", (item) => SEX_NAMES[item.sex]],
+  ["Type", (item) => ORIGIN_NAMES[item.origin]],
   ["Vekt (kg)", (item) => item.weight],
   ["Lengde (cm)", (item) => item.length],
   ["Agn", (item) => BAIT_NAMES[item.bait] ?? "Annet"],

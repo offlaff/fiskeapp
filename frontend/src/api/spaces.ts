@@ -17,6 +17,8 @@ export type Action =
   | "catches.correct"
   | "catches.remove"
   | "catches.export"
+  | "emptyDays.submit"
+  | "emptyDays.manage"
   | "settings.manage";
 
 export type Coordinates = [latitude: number, longitude: number];
@@ -31,6 +33,7 @@ export type Space = {
   isWaiting: boolean;
   needsApproval: boolean;
   publicCatches: boolean;
+  guestReports: boolean; // Takes catches from people without an account
   area: Area | null;
   allowed: Action[];
 };

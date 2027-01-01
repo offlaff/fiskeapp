@@ -183,6 +183,7 @@ for (const type of ["group", "vald"]) {
       delete: false,
       remove: false,
       review: false,
+      return: false,
       report: true,
       block: true,
     });
@@ -782,6 +783,8 @@ test("the catch list can be downloaded by an admin, and is logged", async () => 
     name: '=HYPERLINK("x";"y")',
     baitInfo: "Rød; liten",
     released: "true",
+    sex: "female",
+    origin: "wild",
   });
   const hidden = await submit(slug, fisher, {
     date: "2025-07-01",
@@ -801,9 +804,9 @@ test("the catch list can be downloaded by an admin, and is logged", async () => 
     return response.text.replace("\uFEFF", "").trimEnd().split("\r\n");
   };
   assert.deepEqual(await read({}), [
-    "Dato;Fisker;Art;Vekt (kg);Lengde (cm);Agn;Mer om agnet;Sluppet ut;Sted;Breddegrad;Lengdegrad",
-    "2025-07-01;Test Fisker;Laks;6,2;84;Flue;;;Skjult;;",
-    `2026-07-14;"'=HYPERLINK(""x"";""y"")";Laks;6,2;84;Flue;"Rød; liten";Ja;Vist;59,4812;6,2534`,
+    "Dato;Fisker;Art;Kjønn;Type;Vekt (kg);Lengde (cm);Agn;Mer om agnet;Sluppet ut;Sted;Breddegrad;Lengdegrad",
+    "2025-07-01;Test Fisker;Laks;;;6,2;84;Flue;;;Skjult;;",
+    `2026-07-14;"'=HYPERLINK(""x"";""y"")";Laks;Hunn;Vill;6,2;84;Flue;"Rød; liten";Ja;Vist;59,4812;6,2534`,
   ]);
   const complete = await read({ year: 2025, withHidden: true });
   assert.equal(complete.length, 2);

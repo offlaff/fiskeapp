@@ -60,7 +60,10 @@ export function SignPage() {
         <h1>QR-kode for {space.name}</h1>
         <p>
           Skriv ut skiltet, laminer det og heng det opp ved valdet. Fiskere
-          skanner koden, lager konto og er med. De trenger ingen invitasjon.
+          skanner koden og{" "}
+          {space.guestReports
+            ? "registrerer fangsten, med eller uten konto. Du godkjenner den før den vises."
+            : "lager konto for å bli med. De trenger ingen invitasjon."}
         </p>
         <button
           className="button"
@@ -80,8 +83,17 @@ export function SignPage() {
         <QrCode text={data.url} />
         <ol>
           <li>Skann koden med kameraet på telefonen</li>
-          <li>Lag konto eller logg inn</li>
-          <li>Registrer fangsten</li>
+          {space.guestReports ? (
+            <>
+              <li>Fyll ut, også om du ikke fikk noe</li>
+              <li>Send. Du trenger ikke konto</li>
+            </>
+          ) : (
+            <>
+              <li>Lag konto eller logg inn</li>
+              <li>Registrer fangsten</li>
+            </>
+          )}
         </ol>
         <p className="signAddress">{address}</p>
       </section>

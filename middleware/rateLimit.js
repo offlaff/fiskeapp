@@ -69,6 +69,13 @@ const saveCatchLimiter = createLimiter({
   limit: 120,
 });
 
+// Catches and days without one, from people without an account. People on the
+// same mobile network can share an address, so it is not very low.
+const guestLimiter = createLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+});
+
 // Reports and blocks, also per person. High enough for someone who is being
 // bothered, low enough to stop someone from filling the queue.
 const reportLimiter = createLimiter({
@@ -88,6 +95,7 @@ module.exports = {
   accountLimiter,
   createGroupLimiter,
   downloadLimiter,
+  guestLimiter,
   invitationLimiter,
   loginLimiters,
   registerLimiter,

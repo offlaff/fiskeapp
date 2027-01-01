@@ -20,7 +20,9 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
   - Map coordinates
 - One account for every group and vald, with verified e-mail and password reset
 - Groups that only members can see, joined by invitation link
-- A sign with a QR code for each vald, where anglers register and join without an invitation
+- A sign with a QR code for each vald, where anglers register catches without an account, or join without an invitation
+- Days without a catch, which anglers report and the vald sees under "Sesonger"
+- Sex, and wild, marked or farmed, on each catch
 - Catches shared in a group or a vald, with approval where the vald wants it
 - A choice between showing the exact position and hiding it
 - Photos without location data, shown only to those who may see the catch
@@ -161,6 +163,8 @@ npm run dev --prefix frontend
 `npm run build --prefix frontend` builds it, and the server then shows it at http://localhost:3000/app. Set `APP_URL` to the address you use. It is the start of the links in e-mails.
 
 An admin at a vald prints its sign under "QR-kode". The code leads to `/v/<slug>`, which opens the vald's page.
+
+Someone without an account can send a catch from that page (`/app/vald/<slug>/fangst`) when the vald is open to join and approves catches (`canGuestsReport` in `services/accessRules.js`). Such a catch always waits for approval. Rejecting or removing it deletes it, because nobody else has it.
 
 Admins at a vald download the catch list under "Sesonger", and change the vald's name, map area, species and rules under "Innstillinger". The address (slug) cannot be changed there, because it is printed on signs. Downloads and changes are written to `audit_log`. The file leaves out hidden positions unless the admin asks for them.
 

@@ -12,6 +12,7 @@ const {
   accountLimiter,
   createGroupLimiter,
   downloadLimiter,
+  guestLimiter,
   invitationLimiter,
   loginLimiters,
   registerLimiter,
@@ -28,7 +29,9 @@ const AuthService = require("../services/authService");
 const blocks = require("../services/blockService");
 const catches = require("../services/catchService");
 const { exportCatches, getSeasons } = require("../services/catchOverview");
+const emptyDays = require("../services/emptyDayService");
 const { AppError } = require("../services/errors");
+const { createGuestCatch } = require("../services/guestService");
 const { handleImageUpload } = require("../services/imageUpload");
 const { canSendMail } = require("../services/mailer");
 const reports = require("../services/reportService");
@@ -199,8 +202,40 @@ router.get("/species", async (req, res) => {
   res.json(await listCommonSpecies());
 });
 
+// From the sign at a vald, without an account. The answer says nothing about
+// what is stored.
+router.post(
+  "/spaces/:slug/guest-catches",
+  guestLimiter,
+  handleImageUpload,
+  async (req, res) => {
+    await createGuestCatch(req.params.slug, req.body, req.file);
+    res.status(204).end();
+  },
+);
+
+router.post("/spaces/:slug/empty-days", guestLimiter, async (req, res) => {
+  const { name, date, submissionId } = req.body;
+  await emptyDays.createEmptyDay(req.user, req.params.slug, {
+    name,
+    date,
+    submissionId,
+  });
+  res.status(204).end();
+});
+
 // Everything below about a group or a vald needs a login.
 router.use("/spaces/:slug", requireLogin);
+
+router.get("/spaces/:slug/empty-days", async (req, res) => {
+  res.json(await emptyDays.listEmptyDays(req.user, req.params.slug));
+});
+
+router.delete("/spaces/:slug/empty-days/:id", async (req, res) => {
+  const { slug, id } = req.params;
+  await emptyDays.deleteEmptyDay(req.user, slug, id);
+  res.status(204).end();
+});
 
 router.post("/spaces/:slug/join", async (req, res) => {
   res.json(await spaces.joinSpace(req.user, req.params.slug));

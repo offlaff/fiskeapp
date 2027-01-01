@@ -162,7 +162,9 @@ test("a vald's catches keep their audience, approval and position", async () => 
   const [after] = await connection.query("SELECT * FROM pins");
   assert.deepEqual(
     after,
-    pins.map((pin) => ({ ...pin, released: null,
+    pins.map((pin) => ({ ...pin, sex: null,
+      origin: null,
+      released: null,
       submissionId: null,
       moderation: "visible",
       moderationNote: null,

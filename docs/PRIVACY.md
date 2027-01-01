@@ -28,6 +28,7 @@ Have someone who knows the rules check these. They are assumptions, not legal ad
 | Account, memberships, logins, e-mail links | Deleted |
 | Catches in groups, and catches a vald has not approved | Deleted |
 | Approved catches in a vald | Kept without the account, name, photo, bait text, messages about approval or hiding, and hidden position. A position that was shown stays |
+| Days without a catch | Kept in the vald without the account and name |
 | Groups where nobody else is a member | Deleted |
 | `audit_log` | Kept, without the link to the person. One row, `account.deleted`, holds the number the account had |
 | Reports the person sent, or that are about them | Kept, without the link to the person. What someone wrote stays |
@@ -37,6 +38,12 @@ Have someone who knows the rules check these. They are assumptions, not legal ad
 `VALD_KEEPS_CATCHES` at the top of the file decides whether a vald keeps anything.
 
 Someone who is the last with their role in a vald, or in a group with other members, must hand it over first. A catch that another person has registered with this person's name is not found automatically. Handle that by hand when they ask.
+
+## What is sent without an account
+
+A catch from the sign at a vald has no `userId`, but a `submissionId`. Nobody can prove that it is theirs, so a request to correct or delete one is handled by the vald. Rejecting or removing it deletes the catch and the photo for good. The same goes for a day without a catch (`empty_days`), which the vald deletes under "Sesonger". An approved catch stays, with the name, until somebody does.
+
+Nothing says how long these are kept. Decide that together with what a vald must keep for official reports.
 
 ## Someone who cannot log in
 

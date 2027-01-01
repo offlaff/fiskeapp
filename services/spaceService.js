@@ -4,7 +4,13 @@ const crypto = require("crypto");
 const { Op } = require("sequelize");
 const db = require("../db");
 const { getAppUrl } = require("./appUrl");
-const { can, canGiveRole, getAllowedActions, getRank } = require("./accessRules");
+const {
+  can,
+  canGiveRole,
+  canGuestsReport,
+  getAllowedActions,
+  getRank,
+} = require("./accessRules");
 const { endSharesOf } = require("./catchShares");
 const { AppError } = require("./errors");
 const { listSpecies } = require("./speciesService");
@@ -97,6 +103,7 @@ function describeSpace(space, membership) {
     isWaiting: membership?.status === "waiting",
     needsApproval: space.needsApproval,
     publicCatches: space.type === "vald" && space.publicCatches,
+    guestReports: canGuestsReport(space),
     area: role || space.type === "vald" ? (space.area ?? null) : null,
     allowed: getAllowedActions(space.type, role),
   };

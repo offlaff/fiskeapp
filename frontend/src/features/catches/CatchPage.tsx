@@ -21,7 +21,14 @@ import {
 import { formatDate } from "../spaces/text";
 import { getMapPath, getView, saveView } from "./lastView";
 import { PositionMap } from "./maps";
-import { BAIT_NAMES, formatLength, getTitle, STATUS_NAMES } from "./text";
+import {
+  BAIT_NAMES,
+  formatLength,
+  getTitle,
+  ORIGIN_NAMES,
+  SEX_NAMES,
+  STATUS_NAMES,
+} from "./text";
 
 const getSpacePath = (item: SharedCatch) =>
   item.space ? `/app/sted/${item.space.slug}` : "/app/fangster";
@@ -46,6 +53,8 @@ function Facts({ item }: { item: SharedCatch }) {
     ["Fisker", item.name ?? "Ikke oppgitt"],
     ["Dato", formatDate(item.date)],
     ["Lengde", item.length !== null && formatLength(item.length)],
+    ["Kjønn", item.sex && SEX_NAMES[item.sex]],
+    ["Type", item.origin && ORIGIN_NAMES[item.origin]],
     ["Agn", [bait, item.baitInfo].filter(Boolean).join(", ")],
     [
       "Sluppet ut",
@@ -111,15 +120,21 @@ function Review({ item }: { item: SharedCatch }) {
   const [note, setNote] = useState("");
   const [isAnswering, setIsAnswering] = useState(false);
 
-  const send = (status: Status) =>
-    void run(async () => {
-      await reviewCatch(item.id, { status, revision: item.revision ?? 0, note });
-      await navigate(`${getSpacePath(item)}/godkjenn`, { replace: true });
-    });
+  async function answer(status: Status) {
+    await reviewCatch(item.id, { status, revision: item.revision ?? 0, note });
+    await navigate(`${getSpacePath(item)}/godkjenn`, { replace: true });
+  }
+  const send = (status: Status) => void run(() => answer(status));
 
   return (
     <section aria-label="Godkjenning" className="stack">
       <ErrorText>{error}</ErrorText>
+      {item.isFromGuest && (
+        <p>
+          Sendt uten konto, så ingen har bekreftet navnet. Er noe feil, retter
+          du det selv før du godkjenner.
+        </p>
+      )}
       {isAnswering ? (
         <>
           <div className="field">
@@ -167,14 +182,27 @@ function Review({ item }: { item: SharedCatch }) {
           >
             Godkjenn
           </button>
-          <button
-            className="button secondary"
-            disabled={isBusy}
-            onClick={() => setIsAnswering(true)}
-            type="button"
-          >
-            Send tilbake eller avvis
-          </button>
+          {item.can.return ? (
+            <button
+              className="button secondary"
+              disabled={isBusy}
+              onClick={() => setIsAnswering(true)}
+              type="button"
+            >
+              Send tilbake eller avvis
+            </button>
+          ) : (
+            <ConfirmButton
+              confirmLabel="Ja, avvis"
+              label="Avvis"
+              onConfirm={async () => answer("rejected")}
+              question={
+                item.isFromGuest
+                  ? "Fangsten og bildet blir slettet for godt."
+                  : "Fangsten blir ikke vist. Den har ingen eier som kan rette den."
+              }
+            />
+          )}
         </>
       )}
     </section>
@@ -256,7 +284,11 @@ export function CatchPage() {
             await removeCatch(item.id);
             await navigate(getSpacePath(item), { replace: true });
           }}
-          question="Ingen andre ser den lenger. Den som registrerte fangsten, har den fortsatt."
+          question={
+            item.isFromGuest
+              ? "Fangsten er sendt uten konto, så den blir slettet for godt."
+              : "Ingen andre ser den lenger. Den som registrerte fangsten, har den fortsatt."
+          }
         />
       )}
       {item.can.delete && (

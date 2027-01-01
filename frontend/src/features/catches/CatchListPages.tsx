@@ -554,6 +554,7 @@ export function WaitingPage() {
                     {[item.name, formatDate(item.date)].filter(Boolean).join(", ")}
                   </small>
                 </span>
+                {item.isFromGuest && <span className="tag">Uten konto</span>}
                 {(item.revision ?? 1) > 1 && <span className="tag">Endret</span>}
               </Link>
             </li>

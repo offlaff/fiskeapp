@@ -72,7 +72,7 @@ export function DeleteAccountPage() {
 
   async function deleteAccount({ password }: Record<string, string>) {
     await api("POST", "/me/delete", { password });
-    clearDraft();
+    clearDraft(user.id);
     clearUnsent(user.id);
     clearLastSpace();
     await navigate("/app/konto-slettet", { replace: true });

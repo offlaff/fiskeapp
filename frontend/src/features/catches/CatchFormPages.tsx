@@ -51,7 +51,13 @@ import {
 } from "./draft";
 import { getAreaBounds, getStartBounds, PickerMap } from "./maps";
 import { shrinkPhoto } from "./photo";
-import { BAIT_NAMES, getToday, toField } from "./text";
+import {
+  BAIT_NAMES,
+  getToday,
+  ORIGIN_NAMES,
+  SEX_NAMES,
+  toField,
+} from "./text";
 import { isTemporary, useUnsent } from "./UnsentCatches";
 
 const LOCATION_TIMEOUT = 20000;
@@ -60,7 +66,7 @@ type Change = (values: Partial<CatchFields>) => void;
 
 // Messages at the fields. show() returns false when nothing was wrong, and
 // otherwise moves to the first field with a message.
-function useFieldErrors(form: RefObject<HTMLFormElement | null>) {
+export function useFieldErrors(form: RefObject<HTMLFormElement | null>) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [shownCount, setShownCount] = useState(0);
   useEffect(() => {
@@ -97,14 +103,14 @@ const FIELD_NAMES = [
   "name",
 ];
 
-function getFieldErrors(error: unknown): FieldErrors {
+export function getFieldErrors(error: unknown): FieldErrors {
   return error instanceof ApiError &&
     Object.keys(error.fields).every((name) => FIELD_NAMES.includes(name))
     ? error.fields
     : {};
 }
 
-function getEmptyFields(slug: string, name: string): CatchFields {
+export function getEmptyFields(slug: string, name: string): CatchFields {
   return {
     slug,
     name,
@@ -114,6 +120,8 @@ function getEmptyFields(slug: string, name: string): CatchFields {
     date: getToday(),
     bait: "",
     baitInfo: "",
+    sex: "",
+    origin: "",
     released: "",
     location: "exact",
     latitude: null,
@@ -123,7 +131,7 @@ function getEmptyFields(slug: string, name: string): CatchFields {
   };
 }
 
-function PhotoField({
+export function PhotoField({
   photo,
   onChange,
 }: {
@@ -189,7 +197,7 @@ function getLocationError(error: GeolocationPositionError) {
   return "Fant ikke ut hvor du er. Trykk på kartet i stedet.";
 }
 
-function PositionField({
+export function PositionField({
   fields,
   space,
   onChange,
@@ -314,13 +322,15 @@ function getExactHint(space?: SpaceDetails) {
     : "Medlemmene ser det nøyaktige stedet når fangsten er godkjent.";
 }
 
-function LocationChoice({
+export function LocationChoice({
   fields,
   space,
+  isGuest = false,
   onChange,
 }: {
   fields: CatchFields;
   space?: SpaceDetails;
+  isGuest?: boolean; // Has no account, and cannot open the catch later
   onChange: Change;
 }) {
   const choices = [
@@ -329,7 +339,7 @@ function LocationChoice({
       "hidden",
       "Skjul stedet",
       space?.type === "vald"
-        ? "Bare du og de som godkjenner, ser hvor."
+        ? `Bare ${isGuest ? "" : "du og "}de som godkjenner, ser hvor.`
         : "Bare du ser hvor den ble tatt.",
     ],
   ] as const;
@@ -358,7 +368,7 @@ function LocationChoice({
 }
 
 // Says who will see the catch, before it is saved.
-function Audience({ space }: { space: SpaceDetails }) {
+export function Audience({ space }: { space: SpaceDetails }) {
   let who = "Medlemmene";
   if (space.type === "group" && space.memberCount) {
     who =
@@ -381,7 +391,7 @@ function Audience({ space }: { space: SpaceDetails }) {
   );
 }
 
-function FishFields({
+export function FishFields({
   errors,
   fields,
   species,
@@ -450,6 +460,22 @@ function FishFields({
         </div>
       </div>
       <div className="pair">
+        <ChoiceField
+          label="Kjønn"
+          name="sex"
+          names={SEX_NAMES}
+          onChange={onChange}
+          value={fields.sex}
+        />
+        <ChoiceField
+          label="Vill eller merket?"
+          name="origin"
+          names={ORIGIN_NAMES}
+          onChange={onChange}
+          value={fields.origin}
+        />
+      </div>
+      <div className="pair">
         <div className="field">
           <label htmlFor="bait">Agn</label>
           <select
@@ -474,6 +500,39 @@ function FishFields({
       </div>
       <Field {...text("name")} label="Fisker" maxLength={100} />
     </>
+  );
+}
+
+// The ones that can be left open.
+function ChoiceField({
+  label,
+  name,
+  names,
+  value,
+  onChange,
+}: {
+  label: string;
+  name: "sex" | "origin";
+  names: Record<string, string>;
+  value: string;
+  onChange: Change;
+}) {
+  return (
+    <div className="field">
+      <label htmlFor={name}>{label}</label>
+      <select
+        id={name}
+        onChange={(event) => onChange({ [name]: event.target.value })}
+        value={value}
+      >
+        <option value="">Vet ikke</option>
+        {Object.entries(names).map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
@@ -551,7 +610,7 @@ function NewCatchForm({ unsentId }: { unsentId: string }) {
     setIsBusy(true);
     // From here it is among the unsent ones, so it is sent also if this page is
     // closed. The draft goes first, because there may not be room for both.
-    if (!refused) clearDraft();
+    if (!refused) clearDraft(user.id);
     const isKept = unsent.keep(fields);
     if (!isKept && !refused) setKept(saveDraft(user.id, fields));
     try {
@@ -560,7 +619,7 @@ function NewCatchForm({ unsentId }: { unsentId: string }) {
         : await createCatch(fields.slug, await toForm(fields));
       if (!isKept) {
         if (refused) unsent.remove(fields.submissionId);
-        else clearDraft();
+        else clearDraft(user.id);
       }
       if (!isOpen.current) return;
       await navigate(saved ? `/app/fangst/${saved.id}` : "/app/fangster", {
@@ -611,7 +670,7 @@ function NewCatchForm({ unsentId }: { unsentId: string }) {
             <button
               className="button secondary"
               onClick={() => {
-                clearDraft();
+                clearDraft(user.id);
                 setFields(getStart());
                 setIsRestored(false);
                 setError(null);
@@ -640,6 +699,11 @@ function NewCatchForm({ unsentId }: { unsentId: string }) {
           </select>
           <FieldError id="slug">{errors.slug}</FieldError>
         </div>
+        {space?.allowed.includes("emptyDays.submit") && (
+          <Link to={`/app/vald/${space.slug}/ingen-fangst`}>
+            Fikk du ingenting? Si fra her
+          </Link>
+        )}
         <PhotoField
           onChange={(photo) => change({ photo })}
           photo={fields.photo}
@@ -693,6 +757,8 @@ function getFields(item: SharedCatch): CatchFields {
     date: item.date,
     bait: item.bait ?? "",
     baitInfo: item.baitInfo ?? "",
+    sex: item.sex ?? "",
+    origin: item.origin ?? "",
     released: item.released === null ? "" : String(item.released),
     location: item.location === "hidden" ? "hidden" : "exact",
     latitude: item.position?.latitude ?? null,

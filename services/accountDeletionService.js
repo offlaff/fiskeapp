@@ -184,6 +184,13 @@ async function deleteAccount(user) {
       { reviewNote: null },
       { where: { pinId: ids(plan.kept) }, transaction },
     );
+    // The vald keeps how much was fished, not by whom.
+    const ownDays = { where: { userId: user.id }, transaction };
+    if (VALD_KEEPS_CATCHES) {
+      await db.emptyDays.update({ name: null, submissionId: null }, ownDays);
+    } else {
+      await db.emptyDays.destroy(ownDays);
+    }
     await db.spaces.destroy({
       where: { id: ids(plan.emptyGroups) },
       transaction,

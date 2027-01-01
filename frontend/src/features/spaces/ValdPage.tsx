@@ -56,16 +56,34 @@ export function ValdPage() {
     return <Navigate replace to={`/app/sted/${space.slug}`} />;
   }
 
+  const isGuest = !user && space.guestReports;
   const state: LoginState = { vald: { slug: space.slug, name: space.name } };
   return (
     <main className="narrow stack">
       <h1>{space.name}</h1>
+      {isGuest && (
+        <>
+          <p>Du trenger ikke konto for å registrere det du har fått.</p>
+          <Link className="button" to={`/app/vald/${space.slug}/fangst`}>
+            Registrer fangst
+          </Link>
+          <Link
+            className="button secondary"
+            to={`/app/vald/${space.slug}/ingen-fangst`}
+          >
+            Jeg fikk ingenting
+          </Link>
+          <h2>Fisker du her ofte?</h2>
+        </>
+      )}
       {space.joinPolicy === "invite" ? (
         <p>Du trenger en invitasjon for å bli med her.</p>
       ) : (
         <>
           <p>
-            Bli med for å registrere fangstene dine her.
+            {isGuest
+              ? "Med konto samler du fangstene dine og kan rette dem selv."
+              : "Bli med for å registrere fangstene dine her."}
             {space.joinPolicy === "request" &&
               " En administrator må godta deg først."}
           </p>
@@ -87,11 +105,15 @@ export function ValdPage() {
             </button>
           ) : (
             <>
-              <Link className="button" state={state} to="/app/registrer">
+              <Link
+                className={isGuest ? "button secondary" : "button"}
+                state={state}
+                to="/app/registrer"
+              >
                 Lag konto og bli med
               </Link>
               <Link
-                className="button secondary"
+                className={isGuest ? undefined : "button secondary"}
                 state={state}
                 to="/app/logg-inn"
               >
@@ -100,7 +122,7 @@ export function ValdPage() {
             </>
           )}
           <p className="panel">
-            Administratorene i valdet ser navnet og e-posten din.{" "}
+            Har du konto, ser administratorene i valdet navnet og e-posten din.{" "}
             {space.publicCatches
               ? "Godkjente fangster er åpne for alle, med navnet på fiskeren."
               : "Bare medlemmer ser fangstene."}

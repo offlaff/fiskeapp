@@ -1,7 +1,9 @@
 // Reads and checks a catch form. The phone sends every field as text.
 const { AppError } = require("./errors");
 
-const BAITS = ["flue", "sluk", "wobbler"];
+const BAITS = ["flue", "sluk", "wobbler", "mark"];
+const SEXES = ["male", "female"];
+const ORIGINS = ["wild", "marked", "farmed"];
 const MAX_WEIGHT = 100;
 const MAX_LENGTH = 300;
 
@@ -51,6 +53,8 @@ function readCatch(body, speciesIds, { needsName = true } = {}) {
     date: getText(body.date),
     bait: getText(body.bait) || null,
     baitInfo: getText(body.baitInfo) || null,
+    sex: getText(body.sex) || null,
+    origin: getText(body.origin) || null,
     released: { true: true, false: false }[getText(body.released)] ?? null,
     latitude: getNumber(body.latitude),
     longitude: getNumber(body.longitude),
@@ -95,6 +99,12 @@ function readCatch(body, speciesIds, { needsName = true } = {}) {
       "bait",
       values.bait === null || BAITS.includes(values.bait),
       "Velg et agn",
+    ],
+    ["sex", values.sex === null || SEXES.includes(values.sex), "Velg kjønn"],
+    [
+      "origin",
+      values.origin === null || ORIGINS.includes(values.origin),
+      "Velg om fisken er vill, merket eller oppdrett",
     ],
     [
       "baitInfo",

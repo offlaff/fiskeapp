@@ -3,7 +3,7 @@
   white-space: nowrap;
 }
 
-.app :is(.content, .mainNav) .visuallyHidden {
+.app :is(.content, .mainNav, .narrow) .visuallyHidden {
   clip-path: inset(50%);
   height: 1px;
   min-height: 0;

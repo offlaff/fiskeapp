@@ -14,6 +14,7 @@ import {
   useLoad,
   useTitle,
 } from "../../components/ui";
+import { EmptyDays } from "./EmptyDays";
 import { useSpace } from "./SpacePages";
 
 const weightFormat = new Intl.NumberFormat("nb-NO", {
@@ -116,7 +117,7 @@ function Download({ slug, years }: { slug: string; years: number[] }) {
       <h2>Last ned fangstlista</h2>
       <p>
         En fil som åpnes i Excel, med de godkjente fangstene: dato, fisker, art,
-        vekt, lengde, agn og sted.
+        kjønn, type, vekt, lengde, agn og sted.
       </p>
       <div className="field">
         <label htmlFor="exportYear">År</label>
@@ -207,6 +208,9 @@ export function SeasonsPage() {
             />
           )}
         </>
+      )}
+      {space.allowed.includes("emptyDays.manage") && (
+        <EmptyDays slug={space.slug} />
       )}
     </main>
   );

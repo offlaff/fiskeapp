@@ -6,7 +6,7 @@ module.exports = (sequelize, DataTypes) => {
       longitude: DataTypes.DOUBLE,
       length: DataTypes.DOUBLE,
       weight: DataTypes.DOUBLE,
-      bait: DataTypes.ENUM("wobbler", "sluk", "flue"),
+      bait: DataTypes.ENUM("wobbler", "sluk", "flue", "mark"),
       name: DataTypes.STRING,
       date: DataTypes.DATEONLY,
       published: DataTypes.BOOLEAN,
@@ -14,6 +14,9 @@ module.exports = (sequelize, DataTypes) => {
       image: {
         type: DataTypes.STRING,
       },
+      // null when nobody has said.
+      sex: DataTypes.ENUM("male", "female"),
+      origin: DataTypes.ENUM("wild", "marked", "farmed"),
       // true or false, or null when nobody has said.
       released: DataTypes.BOOLEAN,
       // Chosen by the phone, so sending a form twice saves one catch.

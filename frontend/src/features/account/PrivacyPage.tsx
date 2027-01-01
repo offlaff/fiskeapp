@@ -6,7 +6,7 @@ import { useSession } from "./session";
 // What only the site owner can say. The page shows each one as missing, and
 // itself as a draft, until all of them are filled in. docs/PRIVACY.md lists
 // what else to check before the notice is used.
-const UPDATED = "31. desember 2026";
+const UPDATED = "1. januar 2027";
 const FACTS: Record<
   "controller" | "contact" | "database" | "transfer" | "minimumAge",
   string | null
@@ -68,8 +68,17 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Fangstene:</strong> navnet på fiskeren, art, vekt, lengde,
-            agn, dato, sted og bilde. Informasjon som ligger skjult i bildefila,
+            kjønn på fisken, om den er vill eller merket, agn, dato, sted og
+            bilde. Informasjon som ligger skjult i bildefila,
             som hvor bildet er tatt, blir fjernet fra nye bilder.
+          </li>
+          <li>
+            <strong>Uten konto:</strong> registrerer du en fangst i et vald uten
+            konto, lagrer vi det du fyller ut.
+          </li>
+          <li>
+            <strong>Dager uten fangst:</strong> navnet på fiskeren, datoen og
+            valdet, når du sier fra at du ikke fikk noe.
           </li>
           <li>
             <strong>Grupper og vald:</strong> hvor du er med og hvilken rolle du
@@ -99,7 +108,8 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>I et vald</strong> ser administratorene navnet og e-posten
-            din. De som godkjenner fangster, ser også steder du har skjult.
+            din. De som godkjenner fangster, ser også steder du har skjult, og
+            dager uten fangst.
           </li>
           <li>
             <strong>Alle på internett</strong> kan se godkjente fangster i vald
@@ -187,8 +197,16 @@ export function PrivacyPage() {
             skrev i dem. Vi har ikke bestemt hvor lenge. Blokkeringer blir
             slettet.
           </li>
+          <li>
+            Dager uten fangst blir stående i valdet uten navnet ditt.
+          </li>
           <li>Sikkerhetskopier blir slettet innen tre måneder.</li>
         </ul>
+        <p>
+          Det du har sendt uten konto, blir stående til valdet sletter det.
+          Avviser valdet en slik fangst, blir den slettet med en gang. Bruk
+          kontaktadressen øverst hvis du vil ha noe rettet eller slettet.
+        </p>
       </Section>
 
       <Section title="Rettighetene dine">

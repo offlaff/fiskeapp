@@ -54,6 +54,10 @@ const DETAILS = [
 
 const IS_NOT_HIDDEN = { moderation: { [Op.ne]: "hidden" } };
 
+// Sent without an account. Others without an owner are old, or their owner has
+// deleted the account, and those have no submissionId.
+const isFromGuest = (pin) => pin.userId === null && pin.submissionId !== null;
+
 function describeAccess(pin, user, role) {
   const share = pin.share;
   const space = share?.space;
@@ -83,6 +87,8 @@ function describeAccess(pin, user, role) {
     canDelete: isOwner,
     canRemove: !isOwner && may("catches.remove"),
     canReview,
+    // Nobody can correct a catch that has no owner.
+    canReturn: canReview && pin.userId !== null,
     canFollowReview: isOwner || canReview,
     canReport: Boolean(user) && !isOwner,
     canBlock: Boolean(user) && !isOwner && pin.userId !== null,
@@ -122,6 +128,8 @@ function describeCatch(pin, user, role) {
     date: pin.date,
     bait: pin.bait,
     baitInfo: pin.baitInfo || null,
+    sex: pin.sex,
+    origin: pin.origin,
     released: pin.released,
     location,
     position:
@@ -139,6 +147,7 @@ function describeCatch(pin, user, role) {
       delete: access.canDelete,
       remove: access.canRemove,
       review: access.canReview,
+      return: access.canReturn,
       report: access.canReport,
       block: access.canBlock,
     },
@@ -147,6 +156,7 @@ function describeCatch(pin, user, role) {
         moderation: pin.moderation,
         moderationNote: pin.moderationNote,
       }),
+    ...(access.isModerator && { isFromGuest: isFromGuest(pin) }),
     ...(pin.share &&
       access.canFollowReview && {
         revision: pin.share.revision,
@@ -395,6 +405,19 @@ function findSubmission(user, submissionId, transaction) {
   });
 }
 
+const isSameCatch = (pin, { values, location }, hasPhoto) =>
+  Object.entries(values).every(([key, value]) => pin[key] === value) &&
+  pin.share.location === location &&
+  Boolean(pin.photo) === hasPhoto;
+
+function readSubmissionId(body) {
+  const submissionId = getText(body.submissionId);
+  if (!/^[0-9a-f]{32}$/.test(submissionId)) {
+    throw new AppError(400, "invalid_catch", "Skjemaet mangler et nummer.");
+  }
+  return submissionId;
+}
+
 // The phone sends again when it did not get an answer. If the first attempt was
 // saved after all, this brings it up to date instead of adding another.
 async function repeatSubmission(user, pin, slug, input, body, file) {
@@ -408,19 +431,14 @@ async function repeatSubmission(user, pin, slug, input, body, file) {
         : "Fangsten er allerede lagret. Du finner den under Mine fangster.",
     );
   }
-  const isSame =
-    Object.entries(input.values).every(([key, value]) => pin[key] === value) &&
-    pin.share.location === input.location &&
-    Boolean(pin.photo) === Boolean(file);
-  return isSame ? getCatch(user, pin.id) : updateCatch(user, pin.id, body, file);
+  return isSameCatch(pin, input, Boolean(file))
+    ? getCatch(user, pin.id)
+    : updateCatch(user, pin.id, body, file);
 }
 
 async function createCatch(user, slug, body, file) {
   const { space } = await requireAccess(user, slug, "catches.submit");
-  const submissionId = getText(body.submissionId);
-  if (!/^[0-9a-f]{32}$/.test(submissionId)) {
-    throw new AppError(400, "invalid_catch", "Skjemaet mangler et nummer.");
-  }
+  const submissionId = readSubmissionId(body);
   const earlier = await findSubmission(user, submissionId);
   const input = await readInput(body, space, earlier);
   if (earlier) {
@@ -456,6 +474,11 @@ async function createCatch(user, slug, body, file) {
             { transaction },
           );
         }
+        // The day gave something after all.
+        await db.emptyDays.destroy({
+          where: { spaceId: space.id, userId: user.id, date: pin.date },
+          transaction,
+        });
         return pin.id;
       }),
     );
@@ -583,19 +606,32 @@ async function deleteCatch(user, id) {
 }
 
 // Takes someone else's catch out of the space. They still have it themselves.
-function removeCatch(user, id) {
-  return changeCatch(user, id, async ({ pin, space, access, transaction }) => {
+// Nobody has one that was sent without an account, so that is deleted.
+async function takeOut(pin, space, transaction) {
+  if (!isFromGuest(pin)) {
+    await removeShare(pin, pin.share, space, transaction);
+    return undefined;
+  }
+  await pin.destroy({ transaction });
+  return pin.photo?.storageId;
+}
+
+async function removeCatch(user, id) {
+  const unused = await changeCatch(user, id, async (found) => {
+    const { pin, space, access, transaction } = found;
     if (!access.canRemove) {
       throw forbidden();
     }
-    await removeShare(pin, pin.share, space, transaction);
+    const storageId = await takeOut(pin, space, transaction);
     await record(transaction, "catch.removed", {
       space,
       actor: user,
       target: pin.userId,
       details: { catchId: pin.id },
     });
+    return storageId;
   });
+  await photos.removePhoto(unused);
 }
 
 async function reviewCatch(user, id, { status, revision, note }) {
@@ -606,25 +642,33 @@ async function reviewCatch(user, id, { status, revision, note }) {
   ) {
     throw new AppError(400, "invalid_review", "Svaret er ugyldig.");
   }
-  await changeCatch(user, id, async ({ pin, space, access, transaction }) => {
-    if (!access.canReview) {
+  const unused = await changeCatch(user, id, async (found) => {
+    const { pin, space, access, transaction } = found;
+    if (!access.canReview || (status === "returned" && !access.canReturn)) {
       throw forbidden();
     }
     requireRevision(pin.share, revision);
-    await updateShare(
-      pin,
-      pin.share,
-      space,
-      { status, reviewNote: status === "approved" ? null : text || null },
-      transaction,
-    );
+    let storageId;
+    if (status === "rejected" && isFromGuest(pin)) {
+      storageId = await takeOut(pin, space, transaction);
+    } else {
+      await updateShare(
+        pin,
+        pin.share,
+        space,
+        { status, reviewNote: status === "approved" ? null : text || null },
+        transaction,
+      );
+    }
     await record(transaction, "catch.reviewed", {
       space,
       actor: user,
       target: pin.userId,
       details: { catchId: pin.id, status },
     });
+    return storageId;
   });
+  await photos.removePhoto(unused);
 }
 
 // Returns a tag that changes with the photo, and a function that fetches it.
@@ -663,10 +707,14 @@ module.exports = {
   getFilter,
   getPhoto,
   getPhotoPath,
+  isSameCatch,
   listCatches,
   listOwnCatches,
   listWaiting,
+  readInput,
+  readSubmissionId,
   removeCatch,
   reviewCatch,
   updateCatch,
+  withPhoto,
 };

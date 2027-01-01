@@ -1,9 +1,27 @@
-import type { Bait, SharedCatch, Status } from "../../api/sharedCatches";
+import type {
+  Bait,
+  Origin,
+  Sex,
+  SharedCatch,
+  Status,
+} from "../../api/sharedCatches";
 
 export const BAIT_NAMES: Record<Bait, string> = {
   flue: "Flue",
   sluk: "Sluk",
   wobbler: "Wobbler",
+  mark: "Mark",
+};
+
+export const SEX_NAMES: Record<Sex, string> = {
+  male: "Hann",
+  female: "Hunn",
+};
+
+export const ORIGIN_NAMES: Record<Origin, string> = {
+  wild: "Vill",
+  marked: "Merket",
+  farmed: "Oppdrett",
 };
 
 export const STATUS_NAMES: Record<Status, string> = {

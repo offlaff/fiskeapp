@@ -12,6 +12,8 @@ export type CatchFields = {
   date: string;
   bait: string;
   baitInfo: string;
+  sex: string;
+  origin: string;
   released: string;
   location: "exact" | "hidden";
   latitude: number | null;
@@ -22,7 +24,11 @@ export type CatchFields = {
   submissionId: string;
 };
 
-const KEY = "fiskeapp.draft";
+// "guest" is the form at a vald's own page, for people without an account.
+type Owner = number | "guest";
+
+const getKey = (owner: Owner) =>
+  owner === "guest" ? "fiskeapp.draft.guest" : "fiskeapp.draft";
 
 export function createSubmissionId() {
   return [...crypto.getRandomValues(new Uint8Array(16))]
@@ -30,25 +36,25 @@ export function createSubmissionId() {
     .join("");
 }
 
-export function loadDraft(userId: number): CatchFields | null {
+export function loadDraft(owner: Owner): CatchFields | null {
   try {
-    const draft = JSON.parse(localStorage.getItem(KEY) ?? "null") as {
-      userId: number;
+    const draft = JSON.parse(localStorage.getItem(getKey(owner)) ?? "null") as {
+      userId: Owner;
       fields: CatchFields;
     } | null;
-    return draft?.userId === userId ? draft.fields : null;
+    return draft?.userId === owner ? draft.fields : null;
   } catch {
     return null;
   }
 }
 
 // Returns what was kept. The photo can be too big for a full phone.
-export function saveDraft(userId: number, fields: CatchFields) {
+export function saveDraft(owner: Owner, fields: CatchFields) {
   for (const photo of [fields.photo, null]) {
     try {
       localStorage.setItem(
-        KEY,
-        JSON.stringify({ userId, fields: { ...fields, photo } }),
+        getKey(owner),
+        JSON.stringify({ userId: owner, fields: { ...fields, photo } }),
       );
       return photo === fields.photo ? "all" : "withoutPhoto";
     } catch {
@@ -58,9 +64,9 @@ export function saveDraft(userId: number, fields: CatchFields) {
   return "nothing";
 }
 
-export function clearDraft() {
+export function clearDraft(owner: Owner) {
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(getKey(owner));
   } catch {
     // Storage is switched off, so there is nothing to clear.
   }

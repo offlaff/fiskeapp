@@ -37,6 +37,8 @@ function describeOwnCatch(item, pin) {
     fisker: item.name,
     dato: item.date,
     art: item.speciesName,
+    kjonn: item.sex,
+    villMerketEllerOppdrett: item.origin,
     vektKg: item.weight,
     lengdeCm: item.length,
     agn: item.bait,
@@ -54,7 +56,7 @@ function describeOwnCatch(item, pin) {
 }
 
 async function readAccount(user) {
-  const [memberships, sessions, invitations, log, reports, blocks] = await Promise.all([
+  const [memberships, sessions, invitations, log, reports, blocks, emptyDays] = await Promise.all([
     db.memberships.findAll({
       where: { userId: user.id },
       include: { model: db.spaces },
@@ -83,6 +85,11 @@ async function readAccount(user) {
       order: [["id", "ASC"]],
     }),
     db.userBlocks.findAll({ where: { blockerId: user.id } }),
+    db.emptyDays.findAll({
+      where: { userId: user.id },
+      include: { model: db.spaces },
+      order: [["date", "ASC"]],
+    }),
   ]);
   return {
     konto: describeAccount(user),
@@ -102,6 +109,12 @@ async function readAccount(user) {
       laget: invitation.createdAt,
       varerTil: invitation.expiresAt,
       brukt: invitation.useCount,
+    })),
+    dagerUtenFangst: emptyDays.map(({ name, date, space, createdAt }) => ({
+      dato: date,
+      fisker: name,
+      registrertI: space.name,
+      registrert: createdAt,
     })),
     rapporterDuHarSendt: reports.map((report) => ({
       om: REPORTED[report.about],

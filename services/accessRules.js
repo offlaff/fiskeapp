@@ -22,6 +22,9 @@ const ACCESS = {
   "catches.remove": { group: "moderator", vald: "moderator" },
   // The person who registered a catch always sees where it was.
   "catches.viewHiddenLocation": { group: null, vald: "moderator" },
+  // Say that a day's fishing gave nothing, and see who has said so.
+  "emptyDays.submit": { group: null, vald: "member" },
+  "emptyDays.manage": { group: null, vald: "moderator" },
   // Download the list as a file.
   "catches.export": { group: null, vald: "admin" },
   // Name, map area, species and fishing rules.
@@ -49,6 +52,17 @@ function getAllowedActions(type, role) {
   return Object.keys(ACCESS).filter((action) => can(type, role, action));
 }
 
+// Whether someone without an account can send catches. It takes a vald that
+// anyone can join, and where somebody looks at each catch before it is shown.
+function canGuestsReport(space) {
+  return (
+    space.type === "vald" &&
+    space.status === "active" &&
+    space.joinPolicy === "open" &&
+    space.needsApproval
+  );
+}
+
 function canGiveRole(type, role, newRole) {
   return Object.hasOwn(GIVE_ROLE, newRole) && can(type, role, GIVE_ROLE[newRole]);
 }
@@ -57,6 +71,7 @@ module.exports = {
   ACCESS,
   ROLES,
   can,
+  canGuestsReport,
   canGiveRole,
   getAllowedActions,
   getRank,

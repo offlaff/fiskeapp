@@ -43,6 +43,7 @@ import {
   ReportSpacePage,
 } from "./safety/ReportPages";
 import { SafetyPage } from "./safety/SafetyPage";
+import { EmptyDayPage, GuestCatchPage } from "./spaces/GuestPages";
 import { InvitationPage } from "./spaces/InvitationPage";
 import { InvitePage, MemberPage, MembersPage } from "./spaces/MemberPages";
 import { SeasonsPage } from "./spaces/SeasonsPage";
@@ -157,6 +158,8 @@ export function AccountRoutes() {
           <Route element={<AccountDeletedPage />} path="konto-slettet" />
           <Route element={<InvitationPage />} path="invitasjon" />
           <Route element={<ValdPage />} path="vald/:slug" />
+          <Route element={<GuestCatchPage />} path="vald/:slug/fangst" />
+          <Route element={<EmptyDayPage />} path="vald/:slug/ingen-fangst" />
           <Route element={<RequireLogin />}>
             <Route element={<SpacesPage />} index />
             <Route element={<CreateGroupPage />} path="ny-gruppe" />
