@@ -19,6 +19,7 @@ import {
   useTitle,
 } from "../../components/ui";
 import { formatDate } from "../spaces/text";
+import { getMapPath, getView, saveView } from "./lastView";
 import { PositionMap } from "./maps";
 import { BAIT_NAMES, formatLength, getTitle, STATUS_NAMES } from "./text";
 
@@ -193,7 +194,17 @@ export function CatchPage() {
   const place = item.space?.name ?? "Mine fangster";
   return (
     <main className="stack">
-      <Link to={getSpacePath(item)}>Til {place}</Link>
+      <Link
+        onClick={() =>
+          item.space &&
+          getView(item.space.slug).id !== item.id &&
+          // The map then moves to this catch.
+          saveView(item.space.slug, { id: item.id, query: "" })
+        }
+        to={item.space ? getMapPath(item.space.slug, item.id) : "/app/fangster"}
+      >
+        Til {place}
+      </Link>
       {item.photo && (
         <img
           alt={`${item.speciesName ?? "Fisk"} registrert av ${item.name}`}

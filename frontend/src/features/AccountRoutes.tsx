@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Link,
   Navigate,
@@ -44,6 +45,8 @@ import "./catches/catches.css";
 function RequireLogin() {
   const { user, error, refresh } = useSession();
   const location = useLocation();
+  // Where an open group or vald puts its name and its own menu.
+  const [spaceSlot, setSpaceSlot] = useState<HTMLElement | null>(null);
   if (user === undefined) {
     return (
       <main className="narrow">
@@ -65,42 +68,45 @@ function RequireLogin() {
   return (
     <UnsentProvider key={user.id}>
       <div className="shell">
-        <nav aria-label="Hovedmeny" className="mainNav">
-          <Link
-            aria-current={isInSpaces ? "page" : undefined}
-            className={isInSpaces ? "active" : undefined}
-            to="/app"
-          >
-            <Icon name="groups" />
-            Grupper og vald
-          </Link>
-          <NavLink
-            className={({ isActive }) => (isActive ? "active" : "primary")}
-            to={slug ? `/app/ny-fangst?sted=${slug}` : "/app/ny-fangst"}
-          >
-            <Icon name="plus" />
-            Registrer
-          </NavLink>
-          <NavLink to="/app/fangster">
-            <Icon name="fish" />
-            <span>
-              Mine fangster
-              {returnedCount > 0 && (
-                <span className="badge">
-                  {returnedCount}
-                  <span className="visuallyHidden"> må rettes</span>
-                </span>
-              )}
-            </span>
-          </NavLink>
-          <NavLink to="/app/meg">
-            <Icon name="me" />
-            Meg
-          </NavLink>
-        </nav>
+        <header className="topBar">
+          <div className="spaceSlot" ref={setSpaceSlot} />
+          <nav aria-label="Hovedmeny" className="mainNav">
+            <Link
+              aria-current={isInSpaces ? "page" : undefined}
+              className={isInSpaces ? "active" : undefined}
+              to="/app"
+            >
+              <Icon name="groups" />
+              Grupper og vald
+            </Link>
+            <NavLink
+              className={({ isActive }) => (isActive ? "active" : "primary")}
+              to={slug ? `/app/ny-fangst?sted=${slug}` : "/app/ny-fangst"}
+            >
+              <Icon name="plus" />
+              Registrer
+            </NavLink>
+            <NavLink to="/app/fangster">
+              <Icon name="fish" />
+              <span>
+                Mine fangster
+                {returnedCount > 0 && (
+                  <span className="badge">
+                    {returnedCount}
+                    <span className="visuallyHidden"> må rettes</span>
+                  </span>
+                )}
+              </span>
+            </NavLink>
+            <NavLink to="/app/meg">
+              <Icon name="me" />
+              Meg
+            </NavLink>
+          </nav>
+        </header>
         <div className="content">
           <UnsentNotice />
-          <Outlet />
+          <Outlet context={spaceSlot} />
         </div>
       </div>
     </UnsentProvider>

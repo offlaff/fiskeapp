@@ -12,31 +12,25 @@ import {
 // One catch in a list. A photo gets the full width.
 export function CatchItem({
   item,
-  isSelected = false,
   showSpace = false,
 }: {
   item: SharedCatch;
-  isSelected?: boolean; // On the map
   showSpace?: boolean;
 }) {
   const isApproved = item.status === "approved";
 
   return (
     <Link
-      className={`panel catchItem${isSelected ? " isSelected" : ""}`}
+      className="panel catchItem"
       to={`/app/fangst/${item.id}`}
     >
-      {item.photo ? (
+      {item.photo && (
         <img
           alt=""
           decoding="async"
           loading="lazy"
           src={getSmallPhoto(item.photo)}
         />
-      ) : (
-        <span className="noPhoto">
-          <Icon name="fish" />
-        </span>
       )}
       <span className="catchText">
         <span className="grow">

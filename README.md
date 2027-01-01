@@ -8,7 +8,7 @@ The project is built with Node.js, Express, leaflet, EJS, Sequelize and MySQL.
 
 ## Features
 
-- Interactive fishing map
+- Interactive fishing map that fills the screen, see [the design](docs/DESIGN.md)
 - Register fish catches with:
   - Fishers name
   - Weight

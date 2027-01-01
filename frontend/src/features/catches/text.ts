@@ -18,13 +18,25 @@ const number = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 3 });
 export function getTitle(item: SharedCatch) {
   const size =
     item.weight !== null
-      ? `${number.format(item.weight)} kg`
+      ? formatWeight(item.weight)
       : item.length !== null && `${number.format(item.length)} cm`;
   return [item.speciesName ?? "Ukjent art", size].filter(Boolean).join(", ");
 }
 
+export function formatWeight(weight: number) {
+  return `${number.format(weight)} kg`;
+}
+
 export function formatLength(length: number) {
   return `${number.format(length)} cm`;
+}
+
+const pinNumber = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 1 });
+
+// Short enough for a pin: kilos without the unit, or else the length.
+export function formatPinSize({ weight, length }: SharedCatch) {
+  if (weight !== null) return pinNumber.format(weight);
+  return length === null ? "–" : `${pinNumber.format(length)} cm`;
 }
 
 // As it is written in the form, with a comma.
