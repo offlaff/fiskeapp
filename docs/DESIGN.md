@@ -20,6 +20,7 @@ The map of a group or a vald fills the screen, and the page does not scroll. One
 - On a computer the catch is to the left. On a phone it is at the bottom, above the main menu. A phone lying down gets the same layout as a computer.
 - A pin shows the weight, or the length when there is no weight. Salmon are dark and the rest are white. The one that is showing is coral and larger.
 - Catches at the same spot share a pin. Each tap shows the next of them.
+- The list can be sorted by date or weight. The arrows and the slider follow the same order.
 - `useInsets` in `CatchListPages.tsx` measures what lies over the map. The map uses it to keep pins clear of the text.
 - `lastView.ts` remembers the catch, the filters and the place on the map while the app is open, so going back from a catch does not start over.
 
