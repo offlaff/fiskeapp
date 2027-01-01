@@ -1,7 +1,7 @@
 // Where the person was on each map, so that going back from a catch does not
 // start over. Only kept while the app is open.
 export type SpaceView = {
-  query: string; // The filters
+  query: string; // The filters and the order
   id?: number; // The catch that was shown
   center?: [latitude: number, longitude: number];
   zoom?: number;

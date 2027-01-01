@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -35,6 +36,28 @@ import {
 const FILTERS = ["search", "year", "speciesId", "bait"];
 const SEARCH_DELAY = 300;
 
+// The server sends the newest first. The names are used in the address.
+const SORTS: Array<[value: string, text: string]> = [
+  ["oldest", "Eldste først"],
+  ["heaviest", "Tyngste først"],
+  ["lightest", "Letteste først"],
+];
+const NEWEST_FIRST = "Nyeste først";
+
+// Fish of the same weight stay in order of date. Those without a weight come
+// last either way.
+function sortCatches(catches: SharedCatch[], sort: string | null) {
+  if (sort === "oldest") return [...catches].reverse();
+  if (sort !== "heaviest" && sort !== "lightest") return catches;
+  const direction = sort === "heaviest" ? -1 : 1;
+  return [...catches].sort((a, b) => {
+    if (a.weight === null || b.weight === null) {
+      return Number(a.weight === null) - Number(b.weight === null);
+    }
+    return direction * (a.weight - b.weight);
+  });
+}
+
 // The filters are in the address, so they are still there after opening a
 // catch and going back.
 function useFilters() {
@@ -51,7 +74,15 @@ function useFilters() {
         { replace: true },
       );
     },
-    clear: () => setParams({}, { replace: true }),
+    // Keeps the order, which does not leave anything out.
+    clear: () =>
+      setParams(
+        (current) => {
+          for (const name of FILTERS) current.delete(name);
+          return current;
+        },
+        { replace: true },
+      ),
   };
 }
 
@@ -134,11 +165,13 @@ function getCountText({ catches, isCut }: CatchList) {
 
 // Every catch as a list, over the map. Opens at the one that is showing.
 function ListDialog({
+  catches,
   list,
   selectedId,
   onClose,
   onSelect,
 }: {
+  catches: SharedCatch[]; // The ones in the list, in the chosen order
   list: CatchList;
   selectedId?: number;
   onClose: () => void;
@@ -151,6 +184,16 @@ function ListDialog({
       ?.querySelector("[aria-current]")
       ?.scrollIntoView({ block: "center" });
   }, []);
+
+  // A new order is read from the top.
+  const rows = useRef<HTMLUListElement>(null);
+  const sort = useFilters().params.get("sort");
+  const shownSort = useRef(sort);
+  useEffect(() => {
+    if (shownSort.current === sort) return;
+    shownSort.current = sort;
+    if (rows.current) rows.current.scrollTop = 0;
+  }, [sort]);
   return (
     <dialog
       aria-labelledby="listTitle"
@@ -185,10 +228,18 @@ function ListDialog({
               options={[...Object.entries(BAIT_NAMES), ["other", "Annet"]]}
             />
           </div>
-          <p role="status">{getCountText(list)}</p>
+          <div className="listOrder">
+            <p role="status">{getCountText(list)}</p>
+            <FilterSelect
+              all={NEWEST_FIRST}
+              label="Rekkefølge"
+              name="sort"
+              options={SORTS}
+            />
+          </div>
         </div>
-        <ul className="catchRows">
-          {list.catches.map((item) => (
+        <ul className="catchRows" ref={rows}>
+          {catches.map((item) => (
             <li key={item.id}>
               <button
                 aria-current={item.id === selectedId ? "true" : undefined}
@@ -270,10 +321,12 @@ function ShownCatch({ item }: { item: SharedCatch }) {
 function Stepper({
   index,
   count,
+  order,
   onStep,
 }: {
   index: number;
   count: number;
+  order: string;
   onStep: (index: number) => void;
 }) {
   const text = `${index + 1} av ${count}`;
@@ -298,7 +351,7 @@ function Stepper({
         <span className="visuallyHidden">Neste fangst</span>
       </button>
       <input
-        aria-label="Bla i fangstene, nyeste først"
+        aria-label={`Bla i fangstene, ${order.toLowerCase()}`}
         aria-valuetext={text}
         max={count}
         min={1}
@@ -369,16 +422,24 @@ export function SpaceCatchesPage() {
   if (data) last.current = data;
   const list = data ?? last.current;
 
-  // The newest one, until the person chooses.
-  const catches = list?.catches ?? [];
+  // The first one, until the person chooses. The arrows follow the same order
+  // as the list.
+  const sort = params.get("sort");
+  const catches = useMemo(
+    () => sortCatches(list?.catches ?? [], sort),
+    [list, sort],
+  );
   const index = Math.max(
     catches.findIndex(({ id }) => id === shownId),
     0,
   );
   const shown = catches[index] as SharedCatch | undefined;
   useEffect(() => {
-    if (shown) saveView(space.slug, { id: shown.id, query });
-  }, [shown?.id, query, space.slug]);
+    if (!shown) return;
+    const address = new URLSearchParams(query);
+    if (sort) address.set("sort", sort);
+    saveView(space.slug, { id: shown.id, query: address.toString() });
+  }, [shown?.id, query, sort, space.slug]);
 
   if (error && !data) {
     return (
@@ -422,6 +483,9 @@ export function SpaceCatchesPage() {
             <Stepper
               count={catches.length}
               index={index}
+              order={
+                SORTS.find(([value]) => value === sort)?.[1] ?? NEWEST_FIRST
+              }
               onStep={(next) => setShownId(catches[next].id)}
             />
           </div>
@@ -463,6 +527,7 @@ export function SpaceCatchesPage() {
       </section>
       {isListOpen && (
         <ListDialog
+          catches={catches}
           list={list}
           onClose={() => setIsListOpen(false)}
           onSelect={setShownId}
